@@ -31,6 +31,7 @@ import {
   Rut,
   Texto,
 } from '../comun/validacion.js';
+import { eliminarAdjuntos } from '../adjuntos/adjuntos.js';
 import { AuditoriaService } from '../comun/auditoria.service.js';
 import { ReferenciasService } from '../comun/referencias.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -196,6 +197,7 @@ export class ConductoresService {
             'No se puede eliminar el conductor: tiene asignaciones o documentos asociados. Si ya no trabaja, desactívelo.',
           ),
         );
+      await eliminarAdjuntos(tx, 'Conductor', id);
       await this.auditoria.registrar(tx, {
         entidad: 'Conductor',
         entidadId: id,

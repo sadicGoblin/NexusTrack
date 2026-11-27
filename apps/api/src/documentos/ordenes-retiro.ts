@@ -16,6 +16,8 @@ import {
 import { ApiTags } from '@nestjs/swagger';
 import {
   EstadoOrdenRetiro,
+  MAX_PLANTAS_INTERPLANTA,
+  maxPlantasCarga,
   type FormatoExportacion,
   type OrdenRetiroDto,
   type OrdenRetiroInput,
@@ -24,13 +26,19 @@ import {
 } from '@nexustrack/shared';
 import { RequierePermiso, UsuarioActual } from '../comun/decoradores.js';
 import { AnularDto, FiltroFechasDto } from '../comun/dto.js';
-import { conflicto, enumerar, noEncontrado } from '../comun/errores.js';
+import {
+  conflicto,
+  enumerar,
+  invalido,
+  noEncontrado,
+} from '../comun/errores.js';
 import { aFecha, rangoFechas } from '../comun/fechas.js';
 import {
   Booleano,
   Fecha,
   Hora,
   Id,
+  Ids,
   Opcion,
   Texto,
 } from '../comun/validacion.js';
@@ -60,6 +68,8 @@ class OrdenRetiroDtoIn implements OrdenRetiroInput {
   @Id('Depósito de retiro', { opcional: true }) depositoRetiroId?:
     number | null;
   @Id('Packing de carga', { opcional: true }) packingCargaId?: number | null;
+  @Ids('Plantas de carga', { opcional: true, max: MAX_PLANTAS_INTERPLANTA })
+  packingsCargaIds?: number[] | null;
   @Fecha('Fecha de carga', { opcional: true }) fechaCarga?: string | null;
   @Hora('Hora de carga', { opcional: true }) horaCarga?: string | null;
   @Id('Depósito de entrega', { opcional: true }) depositoEntregaId?:
@@ -70,10 +80,13 @@ class OrdenRetiroDtoIn implements OrdenRetiroInput {
   destinoFinal?: string | null;
   @Texto('Nave', { opcional: true, max: 100, mayusculas: true }) nave?:
     string | null;
-  @Texto('MTB', { opcional: true, max: 60, mayusculas: true }) mtb?:
-    string | null;
+  @Opcion('MTB', ['SI', 'NO'], { opcional: true }) mtb?: 'SI' | 'NO' | null;
   @Texto('Booking', { opcional: true, max: 60, mayusculas: true }) booking?:
     string | null;
+  @Texto('N° de contenedor', { opcional: true, max: 30, mayusculas: true })
+  numeroContenedor?: string | null;
+  @Texto('N° de sello', { opcional: true, max: 30, mayusculas: true })
+  numeroSello?: string | null;
   @Id('Puerto de embarque', { opcional: true }) puertoEmbarqueId?:
     number | null;
   @Fecha('Fecha de embarque', { opcional: true }) fechaEmbarque?: string | null;
@@ -99,6 +112,18 @@ class FiltroRetiros extends FiltroFechasDto {
     descripcion: 'Abiertas: admiten orden de carga',
   })
   sinCarga?: boolean;
+  @Booleano('Por rendir', {
+    opcional: true,
+    descripcion:
+      'Activas, de conductores de la casa, sin rendición y con guías si tienen orden de carga',
+  })
+  porRendir?: boolean;
+  @Booleano('Por avisar', {
+    opcional: true,
+    descripcion:
+      'Activas, de conductores terceros, sin aviso de recepción y con guías si tienen orden de carga',
+  })
+  porAvisar?: boolean;
   @Id('Cliente', { opcional: true }) clienteId?: number;
 }
 
@@ -117,7 +142,7 @@ export class OrdenesRetiroService {
   async listar(f: FiltroRetiros): Promise<OrdenRetiroDto[]> {
     const estados: EstadoOrdenRetiro[] | undefined = f.sinCarga
       ? ['ABIERTA']
-      : f.activas
+      : f.activas || f.porRendir || f.porAvisar
         ? EDITABLES
         : f.estado
           ? [f.estado]
@@ -127,6 +152,25 @@ export class OrdenesRetiroService {
         fecha: rangoFechas(f.desde, f.hasta),
         clienteId: f.clienteId,
         ...(estados ? { estado: { in: estados } } : {}),
+        ...(f.porRendir || f.porAvisar
+          ? {
+              conductor: {
+                tipo: f.porAvisar
+                  ? ('TERCERO' as const)
+                  : ('TRABAJADOR' as const),
+              },
+              rendiciones: { none: { estado: 'EMITIDO' as const } },
+              avisosRecepcion: { none: { estado: 'EMITIDO' as const } },
+              NOT: {
+                ordenesCarga: {
+                  some: {
+                    estado: { not: 'ANULADA' as const },
+                    guias: { none: {} },
+                  },
+                },
+              },
+            }
+          : {}),
       },
       include: includeRetiro,
       orderBy: { numero: 'desc' },
@@ -145,8 +189,12 @@ export class OrdenesRetiroService {
   }
 
   /** Valida todas las referencias y arma los datos a guardar. */
-  private async preparar(tx: Tx, dto: OrdenRetiroDtoIn, antes?: OrdenRetiro) {
-    await this.refs.catalogo(
+  private async preparar(
+    tx: Tx,
+    dto: OrdenRetiroDtoIn,
+    antes?: OrdenRetiro & { plantasCarga: { packingId: number }[] },
+  ) {
+    const trazabilidad = await this.refs.catalogo(
       tx,
       dto.trazabilidadId,
       'TRAZABILIDAD',
@@ -205,20 +253,47 @@ export class OrdenesRetiroService {
       'Puerto de embarque',
       antes?.puertoEmbarqueId,
     );
-    await this.refs.packing(
-      tx,
-      dto.packingCargaId,
-      'Packing de carga',
-      antes?.packingCargaId,
-    );
+    // Plantas de carga: la lista manda; sin lista, la planta única de siempre.
+    const plantas = dto.packingsCargaIds?.length
+      ? dto.packingsCargaIds
+      : dto.packingCargaId
+        ? [dto.packingCargaId]
+        : [];
+    if (new Set(plantas).size !== plantas.length)
+      throw invalido('Plantas de carga: hay una planta repetida.');
+    const maximo = maxPlantasCarga(trazabilidad.valor);
+    if (plantas.length > maximo) {
+      throw invalido(
+        maximo === 1
+          ? `La trazabilidad ${trazabilidad.valor} admite una sola planta de carga; solo las de interplanta admiten varias.`
+          : `Plantas de carga: se admiten como máximo ${maximo}.`,
+      );
+    }
+    const anteriores = new Set([
+      ...(antes?.plantasCarga.map((p) => p.packingId) ?? []),
+      ...(antes?.packingCargaId ? [antes.packingCargaId] : []),
+    ]);
+    for (const id of plantas) {
+      await this.refs.packing(
+        tx,
+        id,
+        'Packing de carga',
+        anteriores.has(id) ? id : null,
+      );
+    }
     await this.refs.packing(
       tx,
       dto.packingEntregaId,
       'Packing de entrega',
       antes?.packingEntregaId,
     );
+    const { packingsCargaIds: _lista, ...campos } = dto;
     return {
-      ...dto,
+      ...campos,
+      plantas,
+      packingCargaId: plantas[0] ?? null,
+      numeroContenedor: dto.numeroContenedor ?? null,
+      numeroSello: dto.numeroSello ?? null,
       remolqueId: dto.remolqueId ?? null,
       tipoRemolque: remolque?.tipo.valor ?? null,
       fecha: aFecha(dto.fecha)!,
@@ -232,13 +307,21 @@ export class OrdenesRetiroService {
     u: UsuarioSesion,
   ): Promise<OrdenRetiroDto> {
     return this.prisma.$transaction(async (tx) => {
-      const datos = await this.preparar(tx, dto);
+      const { plantas, ...datos } = await this.preparar(tx, dto);
       const numero = await this.secuencias.siguiente(tx, 'ORDEN_RETIRO');
       const o = await tx.ordenRetiro.create({
         data: {
           ...datos,
           numero,
           estado: 'ABIERTA',
+          plantasCarga: {
+            createMany: {
+              data: plantas.map((packingId, i) => ({
+                linea: i + 1,
+                packingId,
+              })),
+            },
+          },
           creadoPorId: u.id,
           actualizadoPorId: u.id,
         },
@@ -263,7 +346,10 @@ export class OrdenesRetiroService {
     return this.prisma.$transaction(async (tx) => {
       const antes = await tx.ordenRetiro.findUnique({
         where: { id },
-        include: { ordenesCarga: { where: { estado: { not: 'ANULADA' } } } },
+        include: {
+          ordenesCarga: { where: { estado: { not: 'ANULADA' } } },
+          plantasCarga: { orderBy: { linea: 'asc' } },
+        },
       });
       if (!antes) throw noEncontrado('La orden de retiro');
       const corrige =
@@ -278,18 +364,54 @@ export class OrdenesRetiroService {
           `No se puede cambiar el cliente: la orden ya tiene la orden de carga N° ${antes.ordenesCarga[0].numero}.`,
         );
       }
-      const datos = await this.preparar(tx, dto, antes);
+      const { plantas, ...datos } = await this.preparar(tx, dto, antes);
+      const plantasAntes = antes.plantasCarga.map((p) => p.packingId);
+      const cambianPlantas = plantasAntes.join(',') !== plantas.join(',');
+      if (cambianPlantas)
+        await tx.ordenRetiroPlanta.deleteMany({ where: { ordenRetiroId: id } });
       const o = await tx.ordenRetiro.update({
         where: { id },
-        data: { ...datos, actualizadoPorId: u.id },
+        data: {
+          ...datos,
+          ...(cambianPlantas
+            ? {
+                plantasCarga: {
+                  createMany: {
+                    data: plantas.map((packingId, i) => ({
+                      linea: i + 1,
+                      packingId,
+                    })),
+                  },
+                },
+              }
+            : {}),
+          actualizadoPorId: u.id,
+        },
         include: includeRetiro,
       });
+      // El N° de contenedor se digita aquí: las guías de la orden de carga lo copian.
+      if (o.numeroContenedor !== antes.numeroContenedor) {
+        await tx.guiaFlete.updateMany({
+          where: { ordenCarga: { ordenRetiroId: id } },
+          data: { numeroContenedor: o.numeroContenedor },
+        });
+      }
+      const cambios: Record<string, unknown> = this.auditoria.diferencias(
+        antes,
+        o,
+      );
+      if (cambianPlantas) {
+        cambios['plantasCarga'] = {
+          antes: antes.plantasCarga.length,
+          despues: plantas.length,
+        };
+      }
       await this.auditoria.registrar(tx, {
         entidad: 'OrdenRetiro',
         entidadId: id,
         accion: 'EDITAR',
         usuarioId: u.id,
-        cambios: this.auditoria.diferencias(antes, o),
+        cambios,
       });
       return aOrdenRetiroDto(o);
     });
@@ -304,6 +426,8 @@ export class OrdenesRetiroService {
           ordenesCarga: { select: { numero: true } },
           valesDinero: { select: { numero: true } },
           valesCombustible: { select: { numero: true } },
+          rendiciones: { select: { numero: true } },
+          avisosRecepcion: { select: { numero: true } },
         },
       });
       if (!o) throw noEncontrado('La orden de retiro');
@@ -313,6 +437,8 @@ export class OrdenesRetiroService {
         ...o.valesCombustible.map(
           (d) => `el vale de combustible N° ${d.numero}`,
         ),
+        ...o.rendiciones.map((d) => `la rendición N° ${d.numero}`),
+        ...o.avisosRecepcion.map((d) => `el aviso de recepción N° ${d.numero}`),
       ];
       if (asociados.length)
         throw conflicto(
@@ -342,6 +468,14 @@ export class OrdenesRetiroService {
       if (!o) throw noEncontrado('La orden de retiro');
       if (o.estado === 'ANULADA')
         throw conflicto('La orden de retiro ya está anulada.');
+      if (o.rendiciones.length)
+        throw conflicto(
+          `Anule primero la rendición N° ${o.rendiciones[0].numero}.`,
+        );
+      if (o.avisosRecepcion.length)
+        throw conflicto(
+          `Anule primero el aviso de recepción N° ${o.avisosRecepcion[0].numero}.`,
+        );
       if (o.ordenesCarga.length)
         throw conflicto(
           `Anule primero la orden de carga N° ${o.ordenesCarga[0].numero}.`,
@@ -413,7 +547,14 @@ export class OrdenesRetiroService {
               valor: o.depositoRetiro,
               ancho: 2,
             },
-            { etiqueta: 'Packing de carga', valor: o.packingCarga },
+            {
+              etiqueta:
+                o.packingsCargaIds.length > 1
+                  ? 'Plantas de carga'
+                  : 'Packing de carga',
+              valor: o.packingCarga,
+              ancho: o.packingsCargaIds.length > 1 ? 4 : 1,
+            },
             {
               etiqueta: 'Fecha y hora de carga',
               valor: [
@@ -436,11 +577,21 @@ export class OrdenesRetiroService {
           ],
         },
         {
+          titulo: 'Contenedor',
+          campos: [
+            { etiqueta: 'Booking', valor: o.booking },
+            { etiqueta: 'N° de contenedor', valor: o.numeroContenedor },
+            { etiqueta: 'N° de sello', valor: o.numeroSello },
+          ],
+        },
+        {
           titulo: 'Embarque',
           campos: [
             { etiqueta: 'Nave', valor: o.nave },
-            { etiqueta: 'MTB', valor: o.mtb },
-            { etiqueta: 'Booking', valor: o.booking },
+            {
+              etiqueta: 'MTB',
+              valor: o.mtb === 'SI' ? 'Sí' : o.mtb === 'NO' ? 'No' : null,
+            },
             { etiqueta: 'Puerto de embarque', valor: o.puertoEmbarque },
             {
               etiqueta: 'Fecha de embarque',

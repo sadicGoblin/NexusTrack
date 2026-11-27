@@ -5,9 +5,11 @@ import { MessageService } from 'primeng/api';
 import { Button } from 'primeng/button';
 import { Message } from 'primeng/message';
 import {
+  esInterplanta,
   ESTADOS_RETIRO_ACTIVOS,
   GRUPOS_MOVIL,
   hoyIso,
+  MAX_PLANTAS_INTERPLANTA,
   TIPOS_REMOLQUE,
   type OrdenRetiroDto,
   type SugerenciaAsignacionDto,
@@ -92,6 +94,10 @@ export class OrdenRetiro {
   readonly activa = computed(
     () => !!this.dto() && ESTADOS_RETIRO_ACTIVOS.includes(this.dto()!.estado),
   );
+  /** Documento que cerró el flete: rendición (conductor de la casa) o aviso (fletero). */
+  readonly documentoCierre = computed(() =>
+    this.dto()?.avisoId ? 'aviso de recepción de guías' : 'rendición',
+  );
   readonly puedeOperacion = computed(() => this.sesion.puede('editarOperacion'));
   readonly puedeFinanzas = computed(() => this.sesion.puede('editarFinanzas'));
   readonly subtitulo = computed(() => {
@@ -101,6 +107,9 @@ export class OrdenRetiro {
   });
 
   private readonly m = this.maestros;
+  /** Interplanta (contenedor o thermo): admite varias plantas de carga. */
+  private readonly interplanta = (v: Record<string, any>): boolean =>
+    esInterplanta(this.m.catalogos().find((c) => c.id === v['trazabilidadId'])?.valor);
   readonly secciones: Seccion[] = [
     {
       titulo: 'Flete',
@@ -203,6 +212,17 @@ export class OrdenRetiro {
           ancho: 2,
           opciones: (v) => this.m.opcionesPackings(v['clienteId']),
           ayuda: 'Packings del cliente seleccionado.',
+          oculto: (v) => this.interplanta(v),
+        },
+        {
+          campo: 'packingsCargaIds',
+          etiqueta: 'Plantas de carga',
+          tipo: 'multiselect',
+          ancho: 2,
+          maxSeleccion: MAX_PLANTAS_INTERPLANTA,
+          opciones: (v) => this.m.opcionesPackings(v['clienteId']),
+          ayuda: `Interplanta: hasta ${MAX_PLANTAS_INTERPLANTA} plantas del cliente, en el orden en que se cargan.`,
+          oculto: (v) => !this.interplanta(v),
         },
         { campo: 'fechaCarga', etiqueta: 'Fecha de carga', tipo: 'fecha' },
         { campo: 'horaCarga', etiqueta: 'Hora de carga', tipo: 'hora' },
@@ -221,11 +241,33 @@ export class OrdenRetiro {
       ],
     },
     {
+      titulo: 'Contenedor',
+      campos: [
+        { campo: 'booking', etiqueta: 'Booking', tipo: 'texto', mayusculas: true, max: 60 },
+        {
+          campo: 'numeroContenedor',
+          etiqueta: 'N° de contenedor',
+          tipo: 'texto',
+          mayusculas: true,
+          max: 30,
+          ayuda: 'Las guías de la orden de carga lo toman de aquí.',
+        },
+        { campo: 'numeroSello', etiqueta: 'N° de sello', tipo: 'texto', mayusculas: true, max: 30 },
+      ],
+    },
+    {
       titulo: 'Embarque',
       campos: [
         { campo: 'nave', etiqueta: 'Nave', tipo: 'texto', mayusculas: true, max: 100 },
-        { campo: 'mtb', etiqueta: 'MTB', tipo: 'texto', mayusculas: true, max: 60 },
-        { campo: 'booking', etiqueta: 'Booking', tipo: 'texto', mayusculas: true, max: 60 },
+        {
+          campo: 'mtb',
+          etiqueta: 'MTB',
+          tipo: 'select',
+          opciones: () => [
+            { label: 'Sí', value: 'SI' },
+            { label: 'No', value: 'NO' },
+          ],
+        },
         {
           campo: 'puertoEmbarqueId',
           etiqueta: 'Puerto de embarque',
@@ -288,14 +330,27 @@ export class OrdenRetiro {
       .get('camionId')!
       .valueChanges.subscribe((id: number | null) => void this.sugerirPorCamion(id));
     // La trazabilidad decide el remolque: PLANTA-PUERTO lleva thermo; los contenedores, chasis.
-    form
-      .get('trazabilidadId')!
-      .valueChanges.subscribe(() => void this.sugerirPorCamion(form.get('camionId')!.value, true));
+    form.get('trazabilidadId')!.valueChanges.subscribe(() => {
+      void this.sugerirPorCamion(form.get('camionId')!.value, true);
+      // Al cambiar entre interplanta y las demás, la planta ya elegida se conserva.
+      const unica = form.get('packingCargaId')!;
+      const varias = form.get('packingsCargaIds')!;
+      const lista = (varias.value as number[] | null) ?? [];
+      if (this.interplanta(form.getRawValue())) {
+        if (!lista.length && unica.value) varias.setValue([unica.value]);
+      } else if (lista.length) {
+        unica.setValue(lista[0]);
+        varias.setValue([]);
+      }
+    });
     form.get('clienteId')!.valueChanges.subscribe((clienteId: number | null) => {
-      const packing = this.maestros
-        .packings()
-        .find((p) => p.id === form.get('packingCargaId')!.value);
-      if (packing && packing.clienteId !== clienteId) form.get('packingCargaId')!.setValue(null);
+      const delCliente = (id: number) =>
+        this.maestros.packings().find((p) => p.id === id)?.clienteId === clienteId;
+      const unica = form.get('packingCargaId')!;
+      if (unica.value && !delCliente(unica.value)) unica.setValue(null);
+      const varias = form.get('packingsCargaIds')!;
+      const lista = (varias.value as number[] | null) ?? [];
+      if (lista.some((id) => !delCliente(id))) varias.setValue(lista.filter(delCliente));
     });
     this.sugerencia.set(null);
     this.form.set(form);
@@ -375,6 +430,13 @@ export class OrdenRetiro {
     this.guardando.set(true);
     try {
       const entrada = aEntrada(this.campos, form);
+      // Una sola lista de plantas: la del campo que corresponde a la trazabilidad.
+      const varias = (entrada['packingsCargaIds'] as number[]) ?? [];
+      if (this.interplanta(form.getRawValue())) {
+        entrada['packingCargaId'] = varias[0] ?? null;
+      } else {
+        entrada['packingsCargaIds'] = entrada['packingCargaId'] ? [entrada['packingCargaId']] : [];
+      }
       const d = this.dto();
       const r = d
         ? await this.api.put<OrdenRetiroDto>(`ordenes-retiro/${d.id}`, entrada)

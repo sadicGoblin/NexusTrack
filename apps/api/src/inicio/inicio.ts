@@ -54,7 +54,11 @@ export class InicioService {
         take: 50,
       }),
       this.prisma.ordenCarga.findMany({
-        where: { estado: 'ABIERTA', hojaRuta: { not: null } },
+        where: {
+          estado: 'ABIERTA',
+          guias: { some: {} },
+          ordenRetiro: { conductor: { tipo: 'TRABAJADOR' } },
+        },
         include: {
           ordenRetiro: { include: { cliente: true, conductor: true } },
         },
@@ -62,7 +66,7 @@ export class InicioService {
         take: 50,
       }),
       this.prisma.ordenCarga.count({
-        where: { estado: 'ABIERTA', hojaRuta: null },
+        where: { estado: 'ABIERTA', guias: { none: {} } },
       }),
       this.prisma.valeDinero.aggregate({
         where: { estado: 'EMITIDO', fechaEntrega: enMes },

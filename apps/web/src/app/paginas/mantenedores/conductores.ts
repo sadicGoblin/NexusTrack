@@ -21,6 +21,7 @@ export class Conductores {
     conjuntos: ['empresas'],
     invalidar: 'conductores',
     porDefecto: () => ({ activo: true, tipo: 'TRABAJADOR' }),
+    adjuntos: { entidad: 'Conductor', titulo: 'Fotos del carnet y de la licencia' },
     columnas: [
       { campo: 'rut', titulo: 'RUT', ancho: '8rem' },
       { campo: 'nombre', titulo: 'Conductor', ancho: '16rem' },

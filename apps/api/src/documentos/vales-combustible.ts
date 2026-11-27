@@ -29,6 +29,7 @@ import { conflicto, invalido, noEncontrado } from '../comun/errores.js';
 import { aFecha, aIso, rangoFechas } from '../comun/fechas.js';
 import {
   Decimal,
+  Entero,
   Fecha,
   Hora,
   Id,
@@ -60,6 +61,8 @@ class ValeCombustibleDtoIn implements ValeCombustibleInput {
   @Id('Tipo de documento', { opcional: true }) tipoDocumentoId?: number | null;
   @Id('Patente camión') camionId!: number;
   @Id('Patente remolque', { opcional: true }) remolqueId?: number | null;
+  @Entero('Kilometraje del camión', { opcional: true, min: 0, max: 9_999_999 })
+  kilometraje?: number | null;
   @Decimal('Numeral inicial bomba camión', NUMERAL) numeralInicialCamion?:
     number | null;
   @Decimal('Numeral final bomba camión', NUMERAL) numeralFinalCamion?:
@@ -107,6 +110,7 @@ function aDto(v: Fila): ValeCombustibleDto {
     camion: v.camion.patente,
     remolqueId: v.remolqueId,
     remolque: v.remolque?.patente ?? null,
+    kilometraje: v.kilometraje,
     numeralInicialCamion: v.numeralInicialCamion,
     numeralFinalCamion: v.numeralFinalCamion,
     numeralInicialRemolque: v.numeralInicialRemolque,
@@ -228,6 +232,7 @@ export class ValesCombustibleService {
     );
     return {
       ...dto,
+      kilometraje: dto.kilometraje ?? null,
       ...calcularCombustible(dto),
       fechaEntrega: aFecha(dto.fechaEntrega)!,
     };
@@ -365,6 +370,13 @@ export class ValesCombustibleService {
               { etiqueta: 'Sitio de entrega', valor: v.sitioEntrega },
               { etiqueta: 'Forma de pago', valor: v.formaPago },
               { etiqueta: 'Tipo de documento', valor: v.tipoDocumento },
+              {
+                etiqueta: 'Kilometraje camión',
+                valor:
+                  v.kilometraje === null
+                    ? null
+                    : `${v.kilometraje.toLocaleString('es-CL')} km`,
+              },
             ],
           },
           seccionRetiro(v.retiro),

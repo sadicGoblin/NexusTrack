@@ -111,6 +111,46 @@ type EstadiaControl = Prisma.RendicionGetPayload<{
   select: typeof seleccionEstadia;
 }>;
 
+/** Un flete rendido sin orden de carga: sus costos, sin guías ni valor de flete. */
+const seleccionSinCarga = {
+  id: true,
+  numero: true,
+  fechaSalida: true,
+  fechaLlegada: true,
+  kmRecorridos: true,
+  horasMotor: true,
+  peajes: true,
+  carga: true,
+  descarga: true,
+  petroleo: true,
+  totalViaticos: true,
+  totalOtrosGastos: true,
+  ordenRetiro: {
+    select: {
+      id: true,
+      numero: true,
+      fecha: true,
+      clienteId: true,
+      cliente: { select: { nombre: true } },
+      conductor: { select: { nombre: true } },
+      origen: { select: { valor: true } },
+      destino: { select: { valor: true } },
+      valesDinero: {
+        where: { estado: 'EMITIDO' },
+        select: { numero: true, monto: true },
+        orderBy: { numero: 'asc' },
+      },
+      valesCombustible: {
+        where: { estado: 'EMITIDO' },
+        select: { litrosCamion: true, litrosRemolque: true, total: true },
+      },
+    },
+  },
+} satisfies Prisma.RendicionSelect;
+type SinCargaControl = Prisma.RendicionGetPayload<{
+  select: typeof seleccionSinCarga;
+}>;
+
 const seleccionFacturacion = {
   id: true,
   numero: true,
@@ -179,6 +219,48 @@ function aFilaControl(c: CargaControl): FilaControlFleteDto {
     clienteId: o.clienteId,
     cliente: o.cliente.nombre,
     tramo: tramoDeCarga(c.tramo?.tramo, c.guias),
+    numerosAnticipo: o.valesDinero
+      .map((v) => String(v.numero).padStart(6, '0'))
+      .join(', '),
+    ...datos,
+    ...calcularControlFlete(datos),
+  };
+}
+
+function aFilaSinCarga(r: SinCargaControl): FilaControlFleteDto {
+  const o = r.ordenRetiro!;
+  const datos: DatosControlFlete = {
+    distancia: r.kmRecorridos,
+    litrosCamion: sumar(o.valesCombustible, (v) => v.litrosCamion),
+    litrosRemolque: sumar(o.valesCombustible, (v) => v.litrosRemolque),
+    horometro: r.horasMotor,
+    anticipo: sumar(o.valesDinero, (v) => v.monto),
+    peajes: r.peajes,
+    viatico: r.totalViaticos,
+    cargaDescarga: r.carga + r.descarga,
+    petroleo: r.petroleo,
+    otrosGastos: r.totalOtrosGastos,
+    combustible: sumar(o.valesCombustible, (v) => v.total),
+    comisiones: 0,
+    valorFlete: 0,
+  };
+  return {
+    id: `R${r.id}`,
+    tipo: 'FLETE',
+    ordenCargaId: null,
+    ordenRetiroId: o.id,
+    rendicionId: r.id,
+    estado: 'RENDIDA',
+    conductor: o.conductor.nombre,
+    fecha: aIso(o.fecha)!,
+    ordenRetiro: o.numero,
+    ordenCarga: null,
+    rendicion: r.numero,
+    fechaInicio: aIso(r.fechaSalida),
+    fechaTermino: aIso(r.fechaLlegada),
+    clienteId: o.clienteId,
+    cliente: o.cliente.nombre,
+    tramo: `${o.origen.valor} - ${o.destino.valor}`,
     numerosAnticipo: o.valesDinero
       .map((v) => String(v.numero).padStart(6, '0'))
       .join(', '),
@@ -318,7 +400,25 @@ export class InformesService {
       orderBy: [{ ordenRetiro: { fecha: 'asc' } }, { numero: 'asc' }],
       take: 5000,
     });
-    return [...cargas.map(aFilaControl), ...estadias.map(aFilaEstadia)].sort(
+    // Fletes rendidos sin orden de carga: solo costos (no tienen guías que valorizar).
+    const sinCarga = await this.prisma.rendicion.findMany({
+      where: {
+        tipo: 'FLETE',
+        estado: 'EMITIDO',
+        ordenCargaId: null,
+        ordenRetiro: {
+          fecha: rangoFechas(f.desde, f.hasta),
+          clienteId: f.clienteId,
+        },
+      },
+      select: seleccionSinCarga,
+      take: 5000,
+    });
+    return [
+      ...cargas.map(aFilaControl),
+      ...sinCarga.map(aFilaSinCarga),
+      ...estadias.map(aFilaEstadia),
+    ].sort(
       (a, b) =>
         a.fecha.localeCompare(b.fecha) ||
         a.id.localeCompare(b.id, 'es', { numeric: true }),

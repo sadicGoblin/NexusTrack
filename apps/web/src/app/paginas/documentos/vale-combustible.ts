@@ -224,6 +224,14 @@ export class ValeCombustible {
       decimales: 2,
       min: 0,
     },
+    {
+      campo: 'kilometraje',
+      etiqueta: 'Kilometraje camión',
+      tipo: 'entero',
+      min: 0,
+      max: 9_999_999,
+      ayuda: 'Odómetro del camión al momento de cargar.',
+    },
   ];
   private readonly campos = [...this.camposEntrega, ...this.camposCarga];
 

@@ -18,6 +18,7 @@ import {
   TIPOS_REMOLQUE,
   totalViatico,
   type OrdenCargaDto,
+  type OrdenRetiroDto,
   type RendicionDto,
   type ResumenRetiroDto,
   type SugerenciaAsignacionDto,
@@ -43,7 +44,8 @@ import {
   validadorRut,
   type CampoFormulario,
 } from '../../compartido/formulario/formulario';
-import { COLUMNAS_CARGAS } from './comun';
+import type { ColumnaTabla } from '../../compartido/tabla/tabla-datos';
+import { aResumen, COLUMNAS_RETIROS } from './comun';
 
 type FormViatico = FormGroup<{
   fecha: FormControl<Date | null>;
@@ -120,7 +122,9 @@ export class Rendicion {
   private readonly router = inject(Router);
 
   readonly id = input<string>();
-  /** Parámetro de consulta: orden de carga que se rinde. */
+  /** Parámetro de consulta: orden de retiro que se rinde. */
+  readonly retiro = input<string>();
+  /** Parámetro de consulta anterior: orden de carga cuya orden de retiro se rinde. */
   readonly carga = input<string>();
   /** Dato de la ruta: nueva rendición de estadía (sin orden de carga). */
   readonly estadia = input(false);
@@ -155,12 +159,13 @@ export class Rendicion {
     this.esEstadia() ? '/operacion/estadias' : '/operacion/rendiciones',
   );
   readonly hojaRuta = computed(() => this.dto()?.hojaRuta ?? this.cabecera()?.hojaRuta ?? null);
-  /** Id de la hoja de ruta para su enlace: «C<orden de carga>» o «E<estadía>». */
+  /** Id de la hoja de ruta para su enlace: «C<orden de carga>», «R<rendición>» o «E<estadía>». */
   readonly idHojaRuta = computed(() => {
     const d = this.dto();
     if (d?.tipo === 'ESTADIA') return `E${d.id}`;
     const c = this.cabecera();
-    return c ? `C${c.id}` : null;
+    if (c) return `C${c.id}`;
+    return d ? `R${d.id}` : null;
   });
   readonly subtitulo = computed(() => {
     const r = this.resumen();
@@ -170,7 +175,7 @@ export class Rendicion {
   });
   /** Patente para el recorrido GPS: la de la orden de carga o la elegida en la estadía. */
   readonly patenteGps = computed(() => {
-    if (!this.esEstadia()) return this.cabecera()?.patenteCamion ?? '';
+    if (!this.esEstadia()) return this.cabecera()?.patenteCamion ?? this.resumen()?.camion ?? '';
     const id = this.valores().cabecera['camionId'];
     return this.maestros.moviles().find((m) => m.id === id)?.patente ?? '';
   });
@@ -184,7 +189,10 @@ export class Rendicion {
     this.esEstadia() ? `E${this.dto()?.id ?? 0}` : `R${this.resumen()?.id ?? 0}`,
   );
 
-  readonly columnasCargas = COLUMNAS_CARGAS;
+  readonly columnasRetiros: ColumnaTabla[] = [
+    ...COLUMNAS_RETIROS,
+    { campo: 'ordenCargaNumero', titulo: 'Orden carga', tipo: 'correlativo' },
+  ];
   readonly creando = computed(() => !this.id());
   readonly editable = computed(
     () => this.sesion.puede('editarFinanzas') && (!this.dto() || this.dto()!.estado === 'EMITIDO'),
@@ -318,12 +326,13 @@ export class Rendicion {
     effect(() => {
       const id = this.id();
       const carga = this.carga();
+      const retiro = this.retiro();
       this.estadia();
-      untracked(() => void this.cargar(id, carga));
+      untracked(() => void this.cargar(id, carga, retiro));
     });
   }
 
-  private async cargar(id?: string, cargaId?: string): Promise<void> {
+  private async cargar(id?: string, cargaId?: string, retiroId?: string): Promise<void> {
     await this.maestros.asegurar('catalogos', 'conductores', 'moviles');
     if (id) {
       const d = await this.api.get<RendicionDto>(`rendiciones/${id}`);
@@ -348,6 +357,16 @@ export class Rendicion {
       this.construir();
     } else if (this.estadia()) {
       this.construir();
+    } else if (retiroId) {
+      // Se rinde la orden de retiro; si tiene orden de carga, se muestran sus datos.
+      const o = await this.api.get<OrdenRetiroDto>(`ordenes-retiro/${retiroId}`);
+      this.resumen.set(aResumen(o));
+      this.cabecera.set(
+        o.ordenCargaId
+          ? await this.api.get<OrdenCargaDto>(`ordenes-carga/${o.ordenCargaId}`)
+          : null,
+      );
+      this.construir();
     } else if (cargaId) {
       const oc = await this.api.get<OrdenCargaDto>(`ordenes-carga/${cargaId}`);
       this.resumen.set(oc.retiro);
@@ -356,19 +375,10 @@ export class Rendicion {
     } else {
       this.cargandoCandidatos.set(true);
       try {
-        const cargas = await this.api.get<OrdenCargaDto[]>('ordenes-carga', { porRendir: true });
         this.candidatos.set(
-          cargas.map((o) => ({
-            id: o.id,
-            numero: o.numero,
-            hojaRuta: o.hojaRuta,
-            fechaCarga: o.fechaCarga,
-            cliente: o.retiro.cliente,
-            conductor: o.retiro.conductor,
-            patenteCamion: o.patenteCamion,
-            tramo: o.tramo,
-            totalNeto: o.totalNeto,
-          })),
+          (await this.api.get<OrdenRetiroDto[]>('ordenes-retiro', {
+            porRendir: true,
+          })) as unknown as Record<string, unknown>[],
         );
       } finally {
         this.cargandoCandidatos.set(false);
@@ -376,8 +386,8 @@ export class Rendicion {
     }
   }
 
-  elegirCarga(id: number): void {
-    void this.router.navigate([], { queryParams: { carga: id } });
+  elegirRetiro(id: number): void {
+    void this.router.navigate([], { queryParams: { retiro: id } });
   }
 
   private construir(): void {
@@ -386,7 +396,7 @@ export class Rendicion {
       this.campos(),
       d ?? {
         fecha: hoyIso(),
-        fechaSalida: this.cabecera()?.fechaCarga ?? hoyIso(),
+        fechaSalida: this.cabecera()?.fechaCarga ?? this.resumen()?.fechaCarga ?? hoyIso(),
         peajes: 0,
         carga: 0,
         descarga: 0,
@@ -501,9 +511,9 @@ export class Rendicion {
     const form = this.form();
     const viaticos = this.viaticos();
     const gastos = this.gastos();
-    const c = this.cabecera();
+    const retiro = this.resumen();
     const estadia = this.esEstadia();
-    if (!form || !viaticos || !gastos || (!estadia && !c)) return;
+    if (!form || !viaticos || !gastos || (!estadia && !retiro)) return;
     if (form.invalid || viaticos.invalid || gastos.invalid) {
       for (const f of [form, viaticos, gastos]) f.markAllAsTouched();
       this.mensajes.add({
@@ -517,7 +527,7 @@ export class Rendicion {
       ...aEntrada(this.campos(), form),
       tipo: estadia ? 'ESTADIA' : 'FLETE',
       remolqueConMotor: form.get('remolqueConMotor')!.value,
-      ordenCargaId: estadia ? null : c!.id,
+      ordenRetiroId: estadia ? null : retiro!.id,
       viaticos: viaticos.getRawValue().map((v) => ({ ...v, fecha: dateAIso(v.fecha) })),
       gastos: gastos
         .getRawValue()
@@ -568,7 +578,7 @@ export class Rendicion {
       summary: 'Rendición anulada',
       detail: this.esEstadia()
         ? 'La estadía sale de la numeración de hojas de ruta.'
-        : 'La orden de carga vuelve a quedar abierta.',
+        : 'La orden de retiro vuelve a quedar activa.',
     });
   }
 }

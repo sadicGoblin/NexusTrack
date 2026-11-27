@@ -212,6 +212,26 @@ export function Id(etiqueta: string, o: Opciones = {}) {
   );
 }
 
+/** Lista de identificadores (por ejemplo, las plantas de carga de una orden de retiro). */
+export function Ids(etiqueta: string, o: Opciones & { max?: number } = {}) {
+  const max = o.max ?? 50;
+  return applyDecorators(
+    documentar(o, { type: [Number] }),
+    Transform(({ value }) =>
+      Array.isArray(value)
+        ? value.map((v) => (typeof v === 'string' ? Number(v) : v))
+        : vacioANulo(value),
+    ),
+    ...siOpcional(o),
+    IsArray({ message: `${etiqueta} debe ser una lista.` }),
+    ArrayMaxSize(max, {
+      message: `${etiqueta} admite como máximo ${max} elementos.`,
+    }),
+    IsInt({ each: true, message: `${etiqueta}: selección no válida.` }),
+    Min(1, { each: true, message: `${etiqueta}: selección no válida.` }),
+  );
+}
+
 export function Fecha(etiqueta: string, o: Opciones = {}) {
   return applyDecorators(
     documentar(o, { type: String, format: 'date', example: '2026-10-20' }),

@@ -41,6 +41,9 @@ import { Dato } from './dato';
           <nt-dato etiqueta="Depósito de entrega" [valor]="r.depositoEntrega" />
           <nt-dato etiqueta="Packing de entrega" [valor]="r.packingEntrega" />
           <nt-dato etiqueta="Packing de carga" [valor]="r.packingCarga" />
+          <nt-dato etiqueta="Booking" [valor]="r.booking" />
+          <nt-dato etiqueta="N° contenedor" [valor]="r.numeroContenedor" />
+          <nt-dato etiqueta="N° sello" [valor]="r.numeroSello" />
           <nt-dato
             etiqueta="Carga programada"
             [valor]="f(r.fechaCarga) + (r.horaCarga ? ' ' + r.horaCarga : '')"

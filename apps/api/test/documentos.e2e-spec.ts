@@ -584,7 +584,7 @@ describe('Documentos operativos: flujo completo', () => {
       expect(cerrada.estado).toBe('CERRADA');
       await operaciones.put(`/ordenes-retiro/${or.id}`, cerrada).expect(409);
       await c
-        .put(`/ordenes-retiro/${or.id}`, { ...cerrada, mtb: 'MTB-1' })
+        .put(`/ordenes-retiro/${or.id}`, { ...cerrada, mtb: 'SI' })
         .expect(200);
 
       // Solo el administrador elimina, y siempre del hijo al padre.
@@ -948,5 +948,404 @@ describe('Documentos operativos: flujo completo', () => {
     expect(primera.numero).toBe(25332);
     await c.put('/parametros/HOJA_RUTA_INICIAL', { valor: 'abc' }).expect(400);
     await c.put('/parametros/HOJA_RUTA_INICIAL', { valor: '1' }).expect(200);
+  });
+
+  it('lleva contenedor, sello y MTB en la orden de retiro, y varias plantas solo en interplanta', async () => {
+    const or = await nuevaOrdenRetiro('2026-11-10');
+    // Los dos packings de la planilla (no se crean otros: su código es correlativo).
+    const packings = (await c.get('/packings').expect(200)).body as {
+      id: number;
+      nombre: string;
+    }[];
+    const planta = (nombre: string) =>
+      packings.find((p) => p.nombre === nombre)!.id;
+    const plantas = [planta('MAULE'), planta('HIJUELAS')];
+
+    // MTB es Sí/No; contenedor y sello se digitan en la orden de retiro.
+    await c
+      .put(`/ordenes-retiro/${or.id}`, { ...or, mtb: 'QUIZAS' })
+      .expect(400);
+    const conDatos = (
+      await c
+        .put(`/ordenes-retiro/${or.id}`, {
+          ...or,
+          mtb: 'NO',
+          booking: 'bk-77',
+          numeroContenedor: 'msku1234567',
+          numeroSello: 's-998',
+          packingCargaId: plantas[0],
+          packingsCargaIds: null,
+        })
+        .expect(200)
+    ).body;
+    expect(conDatos).toMatchObject({
+      mtb: 'NO',
+      booking: 'BK-77',
+      numeroContenedor: 'MSKU1234567',
+      numeroSello: 'S-998',
+      packingCargaId: plantas[0],
+      packingsCargaIds: [plantas[0]],
+      packingCarga: 'MAULE',
+    });
+
+    // Fuera de interplanta, una sola planta de carga.
+    const varias = await c.put(`/ordenes-retiro/${or.id}`, {
+      ...conDatos,
+      packingsCargaIds: plantas,
+    });
+    expect(varias.status).toBe(400);
+    expect(varias.body.message).toMatch(/una sola planta de carga/);
+
+    // Interplanta: varias, en el orden elegido; la primera queda como packing de carga.
+    const interplanta = (
+      await c
+        .put(`/ordenes-retiro/${or.id}`, {
+          ...conDatos,
+          trazabilidadId: id('TRAZABILIDAD', 'INTERPLANTA CONTENEDOR'),
+          packingsCargaIds: plantas,
+        })
+        .expect(200)
+    ).body;
+    expect(interplanta).toMatchObject({
+      packingCargaId: plantas[0],
+      packingsCargaIds: plantas,
+      packingCarga: 'MAULE / HIJUELAS',
+    });
+    const repetida = await c.put(`/ordenes-retiro/${or.id}`, {
+      ...interplanta,
+      packingsCargaIds: [plantas[0], plantas[0]],
+    });
+    expect(repetida.status).toBe(400);
+    expect(repetida.body.message).toMatch(/repetida/);
+    await c
+      .put(`/ordenes-retiro/${or.id}`, {
+        ...interplanta,
+        packingsCargaIds: [1, 2, 3, 4, 5, 6],
+      })
+      .expect(400);
+
+    // Las guías toman el contenedor de la orden de retiro, no el que se les envíe.
+    const oc = (
+      await c
+        .post('/ordenes-carga', {
+          ordenRetiroId: or.id,
+          tramoId: rutas.contenedor,
+          fechaCarga: '2026-11-10',
+          guias: [guia(rutas.contenedor, 'VIAJE')],
+        })
+        .expect(201)
+    ).body;
+    expect(oc.guias[0].numeroContenedor).toBe('MSKU1234567');
+    expect(oc.retiro).toMatchObject({
+      numeroContenedor: 'MSKU1234567',
+      numeroSello: 'S-998',
+      packingCarga: 'MAULE / HIJUELAS',
+    });
+    // Si el contenedor se corrige en la orden de retiro, las guías lo siguen.
+    await c
+      .put(`/ordenes-retiro/${or.id}`, {
+        ...interplanta,
+        numeroContenedor: 'TCLU7654321',
+      })
+      .expect(200);
+    expect(
+      (await c.get(`/ordenes-carga/${oc.id}`).expect(200)).body.guias[0]
+        .numeroContenedor,
+    ).toBe('TCLU7654321');
+
+    // Vale de combustible con el kilometraje del camión al cargar.
+    const vc = (
+      await c
+        .post('/vales-combustible', {
+          ordenRetiroId: or.id,
+          fechaEntrega: '2026-11-10',
+          sitioEntregaId: id('SITIO_ENTREGA', 'CURICO'),
+          camionId: or.camionId,
+          kilometraje: 345678,
+          numeralInicialCamion: 10,
+          numeralFinalCamion: 60,
+          valorLitro: 1000,
+        })
+        .expect(201)
+    ).body;
+    expect(vc).toMatchObject({ kilometraje: 345678, totalLitros: 50 });
+    await c
+      .put(`/vales-combustible/${vc.id}`, { ...vc, kilometraje: -1 })
+      .expect(400);
+  });
+
+  it('rinde por orden de retiro, con o sin orden de carga, y solo a conductores de la casa', async () => {
+    const porRendir = async (): Promise<number[]> =>
+      (await c.get('/ordenes-retiro?porRendir=true').expect(200)).body.map(
+        (x: { id: number }) => x.id,
+      );
+    const rendicion = (ordenRetiroId: number) => ({
+      ordenRetiroId,
+      fecha: '2026-11-21',
+      fechaSalida: '2026-11-20',
+      fechaLlegada: '2026-11-21',
+      peajes: 7000,
+      viaticos: [],
+      gastos: [],
+    });
+
+    // Sin orden de carga: la rendición cierra la orden de retiro y lleva su propia hoja de ruta.
+    const or = await nuevaOrdenRetiro('2026-11-20');
+    expect(or).toMatchObject({
+      conductorTipo: 'TRABAJADOR',
+      rendicionId: null,
+    });
+    expect(await porRendir()).toContain(or.id);
+    const rd = (await c.post('/rendiciones', rendicion(or.id)).expect(201))
+      .body;
+    expect(rd).toMatchObject({
+      tipo: 'FLETE',
+      ordenRetiroId: or.id,
+      ordenRetiroNumero: or.numero,
+      ordenCargaId: null,
+      ordenCargaNumero: null,
+      patenteCamion: 'DRXR59',
+      patenteRemolque: 'JH7077',
+      fechaCarga: '2026-11-20',
+      totalGeneral: 7000,
+    });
+    expect(rd.retiro.id).toBe(or.id);
+    expect(rd.hojaRuta).toEqual(expect.any(Number));
+    expect(
+      (await c.get(`/ordenes-retiro/${or.id}`).expect(200)).body,
+    ).toMatchObject({
+      estado: 'CERRADA',
+      rendicionId: rd.id,
+      rendicionNumero: rd.numero,
+    });
+    expect(await porRendir()).not.toContain(or.id);
+    const repetida = await c.post('/rendiciones', rendicion(or.id));
+    expect(repetida.status).toBe(409);
+    expect(repetida.body.message).toMatch(/ya tiene la rendición N°/);
+
+    // Su hoja de ruta es la de la rendición: fecha de llegada y chofer por apellidos.
+    expect(
+      (await c.get(`/hojas-ruta/R${rd.id}`).expect(200)).body,
+    ).toMatchObject({
+      numero: rd.hojaRuta,
+      tipo: 'FLETE',
+      estado: 'RENDIDA',
+      fecha: '2026-11-20',
+      fechaLlegada: '2026-11-21',
+      conductor: 'CONTRERAS VALENZUELA FERNANDO ANTONIO',
+      ordenRetiroId: or.id,
+      ordenCargaId: null,
+      rendicionId: rd.id,
+      totalGastos: 7000,
+      peajes: 7000,
+    });
+    const hojas = (
+      await c.get('/hojas-ruta?desde=2026-11-20&hasta=2026-11-20').expect(200)
+    ).body;
+    expect(hojas.map((h: { id: string }) => h.id)).toContain(`R${rd.id}`);
+
+    // Entra a la cuenta del conductor y al control de fletes, sin valor de flete.
+    const cuenta = (
+      await c.get(`/cuentas-conductores/${base.conductor}`).expect(200)
+    ).body;
+    expect(
+      cuenta.fletes.find((f: { clave: string }) => f.clave === `R${or.id}`),
+    ).toMatchObject({ rendicionId: rd.id, rendido: 7000 });
+    const control = (
+      await c
+        .get('/informes/control-fletes?desde=2026-11-20&hasta=2026-11-20')
+        .expect(200)
+    ).body;
+    expect(
+      control.find((f: { id: string }) => f.id === `R${rd.id}`),
+    ).toMatchObject({
+      ordenRetiro: or.numero,
+      ordenCarga: null,
+      peajes: 7000,
+      valorFlete: 0,
+    });
+
+    // Anular respeta el orden hijo → padre; sin orden de carga, el retiro vuelve a abierta.
+    expect(
+      (await c.post(`/ordenes-retiro/${or.id}/anular`, { motivo: 'prueba' }))
+        .body.message,
+    ).toMatch(/Anule primero la rendición N°/);
+    await c
+      .post(`/rendiciones/${rd.id}/anular`, { motivo: 'prueba' })
+      .expect(201);
+    expect(
+      (await c.get(`/ordenes-retiro/${or.id}`).expect(200)).body,
+    ).toMatchObject({ estado: 'ABIERTA', rendicionId: null });
+    await c.get(`/hojas-ruta/R${rd.id}`).expect(404);
+
+    // Con orden de carga, rendir la orden de retiro también cierra la de carga.
+    const oc = (
+      await c
+        .post('/ordenes-carga', {
+          ordenRetiroId: or.id,
+          tramoId: rutas.contenedor,
+          fechaCarga: '2026-11-20',
+          guias: [guia(rutas.contenedor, 'VIAJE')],
+        })
+        .expect(201)
+    ).body;
+    const rd2 = (await c.post('/rendiciones', rendicion(or.id)).expect(201))
+      .body;
+    expect(rd2).toMatchObject({
+      ordenRetiroId: or.id,
+      ordenCargaId: oc.id,
+      hojaRuta: oc.hojaRuta,
+    });
+    expect(
+      (await c.get(`/ordenes-carga/${oc.id}`).expect(200)).body.estado,
+    ).toBe('RENDIDA');
+    await c.delete(`/rendiciones/${rd2.id}`).expect(204);
+    expect(
+      (await c.get(`/ordenes-retiro/${or.id}`).expect(200)).body.estado,
+    ).toBe('CON_CARGA');
+    expect(
+      (await c.get(`/ordenes-carga/${oc.id}`).expect(200)).body.estado,
+    ).toBe('ABIERTA');
+
+    // Un conductor tercero (fletero) no rinde ni lleva hoja de ruta.
+    const tercero = (await c.get('/conductores').expect(200)).body.find(
+      (x: { tipo: string; activo: boolean }) =>
+        x.tipo === 'TERCERO' && x.activo,
+    );
+    const orTercero = (
+      await c
+        .post('/ordenes-retiro', {
+          ...or,
+          fecha: '2026-11-22',
+          conductorId: tercero.id,
+        })
+        .expect(201)
+    ).body;
+    expect(orTercero.conductorTipo).toBe('TERCERO');
+    expect(await porRendir()).not.toContain(orTercero.id);
+    const rechazo = await c.post('/rendiciones', rendicion(orTercero.id));
+    expect(rechazo.status).toBe(409);
+    expect(rechazo.body.message).toMatch(/conductor tercero/);
+    const ocTercero = (
+      await c
+        .post('/ordenes-carga', {
+          ordenRetiroId: orTercero.id,
+          tramoId: rutas.contenedor,
+          fechaCarga: '2026-11-22',
+          guias: [guia(rutas.contenedor, 'VIAJE')],
+        })
+        .expect(201)
+    ).body;
+    expect(ocTercero.hojaRuta).toBeNull();
+
+    // El fletero cierra el flete con el aviso de recepción de guías, que valoriza con las guías.
+    const porAvisar = async (): Promise<number[]> =>
+      (await c.get('/ordenes-retiro?porAvisar=true').expect(200)).body.map(
+        (x: { id: number }) => x.id,
+      );
+    expect(await porAvisar()).toContain(orTercero.id);
+    expect(await porAvisar()).not.toContain(or.id);
+    const deLaCasa = await c.post('/avisos-recepcion', {
+      ordenRetiroId: or.id,
+      fecha: '2026-11-23',
+    });
+    expect(deLaCasa.status).toBe(409);
+    expect(deLaCasa.body.message).toMatch(/conductor de la casa/);
+    const aviso = (
+      await c
+        .post('/avisos-recepcion', {
+          ordenRetiroId: orTercero.id,
+          fecha: '2026-11-23',
+          conEstadia: true,
+          productos: '1 cont. c/r',
+        })
+        .expect(201)
+    ).body;
+    expect(aviso).toMatchObject({
+      numero: 1,
+      estado: 'EMITIDO',
+      ordenRetiroId: orTercero.id,
+      ordenCargaId: ocTercero.id,
+      ordenCargaNumero: ocTercero.numero,
+      // Sin indicarlo, «retirado en» es el depósito de retiro de la orden.
+      retiradoEn: 'MEDLOG SAN ANTONIO',
+      conEstadia: true,
+      productos: '1 CONT. C/R',
+      totalNeto: 565000,
+    });
+    expect(aviso.guias).toHaveLength(1);
+    expect(aviso.guias[0]).toMatchObject({ numeroGuia: '7349', total: 565000 });
+    expect(
+      (await c.get(`/ordenes-retiro/${orTercero.id}`).expect(200)).body,
+    ).toMatchObject({
+      estado: 'CERRADA',
+      avisoId: aviso.id,
+      avisoNumero: 1,
+      rendicionId: null,
+    });
+    expect(
+      (await c.get(`/ordenes-carga/${ocTercero.id}`).expect(200)).body,
+    ).toMatchObject({ estado: 'RENDIDA', avisoId: aviso.id });
+    expect(await porAvisar()).not.toContain(orTercero.id);
+    expect(
+      (
+        await c.post('/avisos-recepcion', {
+          ordenRetiroId: orTercero.id,
+          fecha: '2026-11-23',
+        })
+      ).body.message,
+    ).toMatch(/ya tiene el aviso de recepción N° 1/);
+
+    // Se corrige, se exporta y respeta el orden hijo → padre al anular y eliminar.
+    expect(
+      (
+        await c
+          .put(`/avisos-recepcion/${aviso.id}`, {
+            ...aviso,
+            retiradoEn: 'sitrans curauma',
+            conEstadia: false,
+          })
+          .expect(200)
+      ).body,
+    ).toMatchObject({ retiradoEn: 'SITRANS CURAUMA', conEstadia: false });
+    const pdf = await c.get(`/avisos-recepcion/${aviso.id}/pdf`).expect(200);
+    expect(pdf.headers['content-type']).toMatch(/pdf/);
+    expect(
+      (
+        await c.post(`/ordenes-carga/${ocTercero.id}/anular`, {
+          motivo: 'prueba',
+        })
+      ).body.message,
+    ).toMatch(/Anule primero el aviso de recepción N° 1/);
+    expect(
+      (await c.delete(`/ordenes-retiro/${orTercero.id}`).expect(409)).body
+        .message,
+    ).toMatch(/el aviso de recepción N° 1/);
+    await c
+      .post(`/avisos-recepcion/${aviso.id}/anular`, { motivo: 'prueba' })
+      .expect(201);
+    expect(
+      (await c.get(`/ordenes-retiro/${orTercero.id}`).expect(200)).body,
+    ).toMatchObject({ estado: 'CON_CARGA', avisoId: null });
+    expect(
+      (await c.get(`/ordenes-carga/${ocTercero.id}`).expect(200)).body.estado,
+    ).toBe('ABIERTA');
+    const lista = (await c.get('/avisos-recepcion?estado=ANULADO').expect(200))
+      .body;
+    expect(lista.map((x: { id: number }) => x.id)).toEqual([aviso.id]);
+    await c.delete(`/avisos-recepcion/${aviso.id}`).expect(204);
+    await c.get(`/avisos-recepcion/${aviso.id}`).expect(404);
+  });
+
+  it('entrega los catálogos en orden alfabético', async () => {
+    const lista = (await c.get('/catalogos?tipo=DEPOSITO').expect(200))
+      .body as {
+      valor: string;
+    }[];
+    const valores = lista.map((x) => x.valor);
+    expect(valores.length).toBeGreaterThan(3);
+    expect(valores).toEqual(
+      [...valores].sort((a, b) => a.localeCompare(b, 'es')),
+    );
   });
 });

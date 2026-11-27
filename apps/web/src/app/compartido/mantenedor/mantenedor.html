@@ -35,6 +35,20 @@
     <form (submit)="$event.preventDefault(); guardar()" id="form-mantenedor">
       <nt-campos [form]="f" [campos]="campos()" [soloLectura]="!puedeEditar()" />
     </form>
+    @if (config().adjuntos; as a) {
+      <section class="adjuntos">
+        <h3>{{ a.titulo }}</h3>
+        @if (editando(); as fila) {
+          <nt-adjuntos
+            [entidad]="a.entidad"
+            [entidadId]="$any(fila['id'])"
+            [soloLectura]="!puedeEditar()"
+          />
+        } @else {
+          <p class="nt-tenue">Guarde el registro y ábralo de nuevo para subir sus documentos.</p>
+        }
+      </section>
+    }
   }
   <ng-template #footer>
     @if (puedeEliminar()) {
@@ -57,5 +71,19 @@
 <style>
   .eliminar {
     margin-right: auto;
+  }
+  .adjuntos {
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--p-content-border-color);
+  }
+  .adjuntos h3 {
+    margin: 0 0 0.75rem;
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+  .adjuntos p {
+    margin: 0;
+    font-size: 0.88rem;
   }
 </style>

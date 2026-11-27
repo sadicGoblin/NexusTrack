@@ -16,6 +16,7 @@ export function aResumen(o: OrdenRetiroDto): ResumenRetiroDto {
     conductor: o.conductor,
     conductorId: o.conductorId,
     conductorRut: o.conductorRut,
+    conductorTipo: o.conductorTipo,
     empresa: o.empresa,
     camion: o.camion,
     camionId: o.camionId,
@@ -32,6 +33,9 @@ export function aResumen(o: OrdenRetiroDto): ResumenRetiroDto {
     packingCargaId: o.packingCargaId,
     fechaCarga: o.fechaCarga,
     horaCarga: o.horaCarga,
+    booking: o.booking,
+    numeroContenedor: o.numeroContenedor,
+    numeroSello: o.numeroSello,
     tieneOrdenCarga: !!o.ordenCargaId,
   };
 }

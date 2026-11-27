@@ -3,10 +3,11 @@ import { type FormGroup } from '@angular/forms';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { Button } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
-import type { Permiso } from '@nexustrack/shared';
+import type { EntidadAdjunto, Permiso } from '@nexustrack/shared';
 import { ApiService } from '../../nucleo/api.service';
 import { DatosMaestrosService, type Conjunto } from '../../nucleo/datos-maestros.service';
 import { SesionService } from '../../nucleo/sesion.service';
+import { Adjuntos } from '../adjuntos/adjuntos';
 import { CamposFormulario } from '../formulario/campos-formulario';
 import { aEntrada, construirFormulario, type CampoFormulario } from '../formulario/formulario';
 import { TablaDatos, type ColumnaTabla } from '../tabla/tabla-datos';
@@ -32,6 +33,8 @@ export interface ConfigMantenedor {
   anchoDialogo?: string;
   /** El administrador puede eliminar registros que nada usa (la API lo verifica). */
   eliminable?: boolean;
+  /** Documentos (fotos o PDF) que se adjuntan a cada registro, y el título de esa sección. */
+  adjuntos?: { entidad: EntidadAdjunto; titulo: string };
 }
 
 /**
@@ -40,7 +43,7 @@ export interface ConfigMantenedor {
  */
 @Component({
   selector: 'nt-mantenedor',
-  imports: [TablaDatos, Dialog, Button, CamposFormulario],
+  imports: [TablaDatos, Dialog, Button, CamposFormulario, Adjuntos],
   templateUrl: './mantenedor.html',
 })
 export class Mantenedor implements OnInit {

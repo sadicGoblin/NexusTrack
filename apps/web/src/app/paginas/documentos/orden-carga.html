@@ -33,14 +33,33 @@
           [text]="true"
           [routerLink]="['/operacion/rendiciones', d.rendicionId]"
         />
-      } @else if (d.estado === 'ABIERTA' && d.hojaRuta) {
+      } @else if (d.avisoNumero) {
+        <p-button
+          [label]="'Ver aviso N° ' + (d.avisoNumero | correlativo)"
+          icon="pi pi-inbox"
+          severity="secondary"
+          [text]="true"
+          [routerLink]="['/operacion/avisos-recepcion', d.avisoId]"
+        />
+      } @else if (
+        d.estado === 'ABIERTA' && d.guias.length && d.retiro.conductorTipo === 'TRABAJADOR'
+      ) {
         <p-button
           label="Crear rendición"
           icon="pi pi-receipt"
           severity="secondary"
           [outlined]="true"
           routerLink="/operacion/rendiciones/nuevo"
-          [queryParams]="{ carga: d.id }"
+          [queryParams]="{ retiro: d.ordenRetiroId }"
+        />
+      } @else if (d.estado === 'ABIERTA' && d.guias.length) {
+        <p-button
+          label="Crear aviso de recepción"
+          icon="pi pi-inbox"
+          severity="secondary"
+          [outlined]="true"
+          routerLink="/operacion/avisos-recepcion/nuevo"
+          [queryParams]="{ retiro: d.ordenRetiroId }"
         />
       }
     }
@@ -175,9 +194,11 @@
                     <input
                       pInputText
                       formControlName="numeroContenedor"
-                      class="w-contenedor"
-                      style="text-transform: uppercase"
+                      class="w-contenedor calculado"
                       aria-label="N° contenedor"
+                      title="Se digita en la orden de retiro"
+                      readonly
+                      tabindex="-1"
                     />
                   </td>
                   <td>

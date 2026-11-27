@@ -3,6 +3,18 @@
  */
 
 /** Quita puntos, guiones y espacios; deja el dígito verificador en mayúscula. */
+/**
+ * «Apellidos Nombres» a partir de un nombre completo escrito «Nombres Apellidos»: los dos últimos
+ * términos son los apellidos (uno solo si el nombre tiene dos términos). Es una aproximación: un
+ * apellido compuesto («DE LA FUENTE») queda partido.
+ */
+export function apellidosNombres(nombre: string | null | undefined): string {
+  const partes = (nombre ?? '').trim().split(/\s+/).filter(Boolean);
+  if (partes.length < 2) return partes.join(' ');
+  const corte = partes.length === 2 ? 1 : partes.length - 2;
+  return [...partes.slice(corte), ...partes.slice(0, corte)].join(' ');
+}
+
 export function limpiarRut(rut: string): string {
   return (rut ?? '').replace(/[^0-9kK]/g, '').toUpperCase();
 }

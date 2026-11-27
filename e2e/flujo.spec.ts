@@ -27,8 +27,13 @@ test('flujo completo de un flete: asignación → retiro → carga → vale → 
   await expect(page.locator('#c-empresaId')).toContainText('TRANSPORTES B&B LIMITADA');
   await expect(page.locator('#c-tipoRemolque')).toHaveValue('CHASIS C/MOTOR');
   await elegir(page, 'c-packingCargaId', 'MAULE');
+  // El contenedor y el sello se digitan aquí; MTB es una lista Sí/No.
+  await page.locator('#c-numeroContenedor').fill('bun38483483');
+  await page.locator('#c-numeroSello').fill('s-1201');
+  await elegir(page, 'c-mtb', 'Sí');
   await page.getByRole('button', { name: 'Emitir' }).click();
   await expect(page.getByRole('heading', { name: /Orden de retiro\s+N° 000001/ })).toBeVisible();
+  await expect(page.locator('#c-numeroContenedor')).toHaveValue('BUN38483483');
   const idRetiro = page.url().split('/').pop();
 
   // 3. Orden de carga: el tramo propone el valor de la tarifa y se asigna la hoja de ruta.
@@ -39,7 +44,8 @@ test('flujo completo de un flete: asignación → retiro → carga → vale → 
   await expect(page.getByText('La tarifa de este tramo venció el 31/12/2022')).toBeVisible();
   const guia = page.locator('.tabla-lineas tbody tr').first();
   await guia.getByLabel('N° guía').fill('7349');
-  await guia.getByLabel('N° contenedor').fill('BUN38483483');
+  // El contenedor llega de la orden de retiro: en la guía solo se muestra.
+  await expect(guia.getByLabel('N° contenedor')).toHaveValue('BUN38483483');
   await expect(guia).toContainText('$565.000');
   await page.getByRole('button', { name: 'Emitir' }).click();
   await expect(page.getByRole('heading', { name: /Orden de carga\s+N° 000001/ })).toBeVisible();
@@ -53,7 +59,7 @@ test('flujo completo de un flete: asignación → retiro → carga → vale → 
   await page.getByRole('button', { name: 'Emitir' }).click();
   await expect(page.getByRole('heading', { name: /Vale de dinero\s+N° 000001/ })).toBeVisible();
 
-  // 5. Rendición: se elige la orden de carga por rendir y los totales se calculan en vivo.
+  // 5. Rendición: se elige la orden de retiro por rendir y los totales se calculan en vivo.
   await page.goto('/operacion/rendiciones/nuevo');
   await page
     .getByRole('row', { name: /000001/ })
@@ -230,6 +236,81 @@ test('el orden y los filtros por columna se activan con un interruptor que se re
   await interruptor.click();
   await page.reload();
   await expect(interruptor).toBeChecked();
+});
+
+test('un fletero cierra el flete con el aviso de recepción y la interplanta admite varias plantas', async ({
+  page,
+}) => {
+  await ingresar(page);
+
+  // Interplanta: en vez de un packing de carga se eligen las plantas (hasta 5).
+  await page.goto('/operacion/ordenes-retiro/nuevo');
+  await elegir(page, 'c-trazabilidadId', 'DEPÓSITO-PLANTA-PUERTO');
+  await expect(page.locator('#c-packingCargaId')).toBeVisible();
+  await expect(page.locator('#c-packingsCargaIds')).toHaveCount(0);
+  await elegir(page, 'c-trazabilidadId', 'INTERPLANTA CONTENEDOR');
+  await expect(page.locator('#c-packingCargaId')).toHaveCount(0);
+  await elegir(page, 'c-clienteId', 'COEXCA');
+  await elegir(page, 'c-origenId', 'TALCA');
+  await elegir(page, 'c-destinoId', 'VALPARAISO');
+  // Conductor tercero, sin asignación: empresa y camión se eligen a mano.
+  await elegir(page, 'c-conductorId', 'PATRICIO');
+  await elegir(page, 'c-empresaId', 'PATRICIO');
+  await elegir(page, 'c-camionId', 'RHGC58');
+  // El id va en un campo oculto del componente: se abre haciendo clic en la lista.
+  await page.locator('p-multiselect').click();
+  const plantas = page.locator('.p-multiselect-overlay').last();
+  await plantas.getByRole('option', { name: /MAULE/ }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('p-multiselect')).toContainText('MAULE');
+  await page.locator('#c-numeroContenedor').fill('TCLU7654321');
+  await page.getByRole('button', { name: 'Emitir' }).click();
+  await expect(page.getByRole('heading', { name: /Orden de retiro\s+N° \d{6}/ })).toBeVisible();
+  await expect(page.locator('p-multiselect')).toContainText('MAULE');
+  // Es de un fletero: se cierra con el aviso, no con una rendición.
+  await expect(page.getByRole('heading', { name: 'Aviso de recepción' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Rendición', exact: true })).toHaveCount(0);
+
+  // Orden de carga: sin hoja de ruta (solo la llevan los conductores de la casa).
+  await page.getByRole('button', { name: 'Crear orden de carga' }).click();
+  await elegir(page, 'c-tramoId', 'TALCA - VALPARAISO - CONTENEDOR');
+  const guia = page.locator('.tabla-lineas tbody tr').first();
+  await guia.getByLabel('N° guía').fill('8001');
+  await expect(guia.getByLabel('N° contenedor')).toHaveValue('TCLU7654321');
+  await page.getByRole('button', { name: 'Emitir' }).click();
+  await expect(page.getByRole('heading', { name: /Orden de carga\s+N° \d{6}/ })).toBeVisible();
+  await expect(page.getByText(/Hoja de ruta N° \d{6}/)).toHaveCount(0);
+
+  // Aviso de recepción de guías: muestra las guías valorizadas y cierra el flete.
+  await page.getByRole('button', { name: 'Crear aviso de recepción' }).click();
+  await expect(page).toHaveURL(/avisos-recepcion\/nuevo\?retiro=/);
+  await expect(page.getByRole('row', { name: /8001.*\$565\.000/ })).toBeVisible();
+  await page.locator('#c-productos').fill('1 cont. c/r');
+  await page.getByRole('button', { name: 'Emitir' }).click();
+  await expect(page.getByRole('heading', { name: /Aviso de recepción de guías\s+N° 000001/ })).toBeVisible();
+  await expect(page.locator('#c-productos')).toHaveValue('1 CONT. C/R');
+  const descarga = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'PDF' }).click();
+  expect((await descarga).suggestedFilename()).toBe('aviso-recepcion-000001.pdf');
+  await page.goto('/operacion/avisos-recepcion');
+  await expect(page.getByRole('row', { name: /000001.*PATRICIO.*8001/ })).toBeVisible();
+
+  // Fotos de los documentos del conductor: se suben desde su ficha.
+  await page.goto('/mantenedores/conductores');
+  await page.getByRole('row', { name: /FERNANDO/ }).click();
+  const licencia = page.locator('nt-adjuntos article', { hasText: 'Licencia de conducir' });
+  await expect(licencia).toContainText('Sin documento');
+  await licencia.locator('input[type="file"]').setInputFiles({
+    name: 'licencia.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+      'base64',
+    ),
+  });
+  await expect(licencia).toContainText('Subido el');
+  await expect(licencia.locator('img')).toBeVisible();
+  await expect(licencia.getByRole('button', { name: 'Reemplazar Licencia de conducir' })).toBeVisible();
 });
 
 test('un usuario de solo lectura no ve acciones de edición ni administración', async ({ page }) => {

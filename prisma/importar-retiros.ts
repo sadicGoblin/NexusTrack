@@ -41,6 +41,14 @@ class Simulacion extends Error {}
 const fechaCorta = (d: Date) => d.toISOString().slice(0, 10).split('-').reverse().join('/');
 const correlativo = (n: number) => String(n).padStart(6, '0');
 const mayusculas = (v: Celda) => textoONulo(v)?.toUpperCase() ?? null;
+/** MTB es Sí/No: lo que no diga claramente sí o no queda vacío. */
+const siNo = (v: Celda): 'SI' | 'NO' | null => {
+  const t =
+    mayusculas(v)
+      ?.normalize('NFD')
+      .replace(/[^A-Z0-9]/g, '') ?? '';
+  return ['SI', 'S', 'X', '1'].includes(t) ? 'SI' : ['NO', 'N', '0'].includes(t) ? 'NO' : null;
+};
 const patente = (v: Celda) =>
   texto(v)
     .toUpperCase()
@@ -247,13 +255,16 @@ async function main() {
             destinoId: destino!.id,
             depositoRetiroId: depositoRetiro?.id ?? null,
             packingCargaId: packingCarga?.id ?? null,
+            plantasCarga: packingCarga ? { create: [{ linea: 1, packingId: packingCarga.id }] } : undefined,
             fechaCarga,
             horaCarga,
             depositoEntregaId: depositoEntrega?.id ?? null,
             packingEntregaId: packingEntrega?.id ?? null,
             destinoFinal: mayusculas(f['Destino2']),
             nave: mayusculas(f['Nave']),
-            mtb: mayusculas(f['MTB']),
+            mtb: siNo(f['MTB']),
+            numeroContenedor: mayusculas(f['N° Contenedor'] ?? f['Contenedor']),
+            numeroSello: mayusculas(f['N° Sello'] ?? f['Sello']),
             booking: mayusculas(f['Booking']),
             puertoEmbarqueId: puerto?.id ?? null,
             fechaEmbarque: fecha(f['Fecha de Embarque']),

@@ -60,7 +60,8 @@ export class CatalogosController {
   async listar(@Query() f: FiltroCatalogo): Promise<CatalogoItemDto[]> {
     const filas = await this.prisma.catalogoItem.findMany({
       where: { tipo: f.tipo, ...(f.activos ? { activo: true } : {}) },
-      orderBy: [{ tipo: 'asc' }, { orden: 'asc' }, { valor: 'asc' }],
+      // Alfabético: el campo `orden` quedó sin uso (ver docs/decisiones.md §18).
+      orderBy: [{ tipo: 'asc' }, { valor: 'asc' }],
     });
     return filas.map(aCatalogoDto);
   }

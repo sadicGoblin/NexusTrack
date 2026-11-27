@@ -2,6 +2,7 @@ import { Component, input } from '@angular/core';
 import { ReactiveFormsModule, type FormGroup } from '@angular/forms';
 import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
+import { MultiSelect } from 'primeng/multiselect';
 import { Password } from 'primeng/password';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
@@ -22,6 +23,7 @@ import { RutInput } from './rut';
     CampoHora,
     RutInput,
     Select,
+    MultiSelect,
     ToggleSwitch,
     Textarea,
     Password,

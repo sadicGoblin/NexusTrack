@@ -24,12 +24,14 @@ import { OrdenesRetiroModule } from './documentos/ordenes-retiro.js';
 import { ValesDineroModule } from './documentos/vales-dinero.js';
 import { OrdenesCargaModule } from './documentos/ordenes-carga.js';
 import { ValesCombustibleModule } from './documentos/vales-combustible.js';
+import { AvisosRecepcionModule } from './documentos/avisos-recepcion.js';
 import { RendicionesModule } from './documentos/rendiciones.js';
 import { HojasRutaModule } from './documentos/hojas-ruta.js';
 import { InicioModule } from './inicio/inicio.js';
 import { CuentasModule } from './cuentas/cuentas.js';
 import { InformesModule } from './informes/informes.js';
 import { RecorridosModule } from './recorridos/recorridos.js';
+import { AdjuntosModule } from './adjuntos/adjuntos.js';
 
 @Module({
   imports: [
@@ -54,6 +56,7 @@ import { RecorridosModule } from './recorridos/recorridos.js';
     PackingsModule,
     MovilesModule,
     ConductoresModule,
+    AdjuntosModule,
     AsignacionesModule,
     RutasTarifasModule,
     ExportacionModule,
@@ -62,6 +65,7 @@ import { RecorridosModule } from './recorridos/recorridos.js';
     OrdenesCargaModule,
     ValesCombustibleModule,
     RendicionesModule,
+    AvisosRecepcionModule,
     HojasRutaModule,
     CuentasModule,
     InformesModule,

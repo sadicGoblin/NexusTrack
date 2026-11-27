@@ -90,6 +90,21 @@ export const rutasDocumentos: Routes = [
     loadComponent: () => import('./rendicion').then((m) => m.Rendicion),
   },
   {
+    path: 'avisos-recepcion',
+    title: 'Avisos de recepción de guías · NexusTrack',
+    loadComponent: () => listados().then((m) => m.ListaAvisosRecepcion),
+  },
+  {
+    path: 'avisos-recepcion/nuevo',
+    title: 'Nuevo aviso de recepción · NexusTrack',
+    loadComponent: () => import('./aviso-recepcion').then((m) => m.AvisoRecepcion),
+  },
+  {
+    path: 'avisos-recepcion/:id',
+    title: 'Aviso de recepción · NexusTrack',
+    loadComponent: () => import('./aviso-recepcion').then((m) => m.AvisoRecepcion),
+  },
+  {
     path: 'estadias',
     title: 'Estadías · NexusTrack',
     loadComponent: () => listados().then((m) => m.ListaEstadias),

@@ -248,3 +248,79 @@ ya tiene un Caddy de otro proyecto en los puertos 80 y 443. Por eso:
   pedidas de golpe al GPS desde un VPS de 1 CPU compartido; se completan a pedido.
 - Apagada en pruebas y con `GPS_CAPTURA=false` (útil en desarrollo). La API corre en un solo
   contenedor; con varias instancias habría que dejarla en una sola.
+
+## 18. Cambios pedidos por el cliente el 27-11-2026
+
+Antes de publicarlos se vació la operación de producción (órdenes, vales, rendiciones y su
+auditoría; correlativos en cero) a pedido del cliente, con respaldo previo. Los mantenedores no se
+tocaron. Por eso las migraciones de esta tanda no convierten datos antiguos más allá de lo mínimo.
+
+- **Orden alfabético.** Los catálogos se entregan por `valor`; el campo `orden` y su edición en
+  pantalla quedaron sin uso (la columna sigue en la base). Los mantenedores ya salían por nombre.
+  La imagen `postgres:17-alpine` ordena por bytes (Ñ y tildes después de la Z): las columnas de
+  nombre que se listan pasaron a la intercalación ICU `es-x-icu`.
+- **Orden de retiro.** `numeroContenedor` y `numeroSello` se digitan ahí, en un ítem «Contenedor»
+  junto al Booking. Las guías conservan su columna `numeroContenedor`, pero la API la copia de la
+  orden de retiro (ignora lo que se envíe) y la actualiza si el contenedor se corrige. MTB es
+  `SI`/`NO` (CHECK en la base).
+- **Interplanta.** Las plantas de carga van en `OrdenRetiroPlanta` (en orden). `packingCargaId`
+  sigue siendo la primera, para los documentos y la app que leen un solo packing. Más de una solo
+  si la trazabilidad contiene «INTERPLANTA» (`esInterplanta`, por texto, como
+  `remolqueSegunTrazabilidad`: el catálogo no tiene códigos); máximo 5. El cliente pidió «hasta 3»
+  y luego «dejémoslo abierto, quizás hasta 5».
+- **Porteo.** «El contenedor puede dejarse en otro depósito» ya se cubre con el depósito de
+  entrega: no se agregó un campo.
+- **Vale de combustible.** `kilometraje` (odómetro del camión al cargar), opcional.
+
+## 19. Un flete se cierra por orden de retiro: rendición o aviso de recepción
+
+- El cliente pidió que la rendición cuelgue de la **orden de retiro**, que no siempre tiene orden
+  de carga. `Rendicion.ordenRetiroId` es obligatorio en un flete (CHECK) y hay una sola emitida
+  por orden de retiro (índice único parcial). `ordenCargaId` se conserva y se llena solo con la
+  orden de carga vigente al rendir: así el control de fletes, la facturación y las hojas de ruta
+  de los fletes con carga no cambiaron. La API aún acepta crear con `ordenCargaId` (rinde su orden
+  de retiro).
+- Con orden de carga, sigue exigiendo guías. Sin ella, la rendición cierra igual la orden de
+  retiro; al anularla vuelve a Abierta (o Con carga si tiene orden de carga).
+- «Con guías» dejó de deducirse de «tiene hoja de ruta» (inicio, por rendir): ahora se pregunta
+  por las guías, porque los fletes de terceros no llevan hoja de ruta.
+- **Solo rinden los conductores de la casa** (tipo Trabajador). Los fleteros (Tercero) cierran el
+  flete con el **aviso de recepción de guías** (`AvisoRecepcion`, correlativo propio
+  `AVISO_RECEPCION`): sin gastos, con las guías de la orden de carga como valor del flete. Ambos
+  documentos comparten las reglas y los cambios de estado en `cierre-flete.ts`. La orden de carga
+  de un fletero también queda en estado «Rendida» al emitir el aviso: se prefirió no agregar otro
+  estado.
+- El enum `TipoSecuencia` gana un valor y su fila de `Secuencia` se inserta en una migración
+  aparte: PostgreSQL no deja usar un valor nuevo de un enum en la transacción que lo agrega.
+- En el control de fletes, un flete rendido sin orden de carga es una fila «R<id>» con sus costos
+  y sin valor de flete (no tiene guías).
+
+## 20. Hojas de ruta solo de conductores de la casa
+
+- `renumerar_hojas_ruta()` numera únicamente fletes y estadías de conductores Trabajador. Además
+  de las órdenes de carga con guías («C») y las estadías («E»), entran los fletes rendidos sin
+  orden de carga («R», número en `Rendicion.hojaRuta`, ordenados por fecha de salida).
+- Se mantuvo la regla de numeración «siempre por fecha de carga» confirmada el 03-11-2026. Lo que
+  cambió es la fecha que se **muestra**: la de llegada anotada en la rendición (vacía sin rendir).
+  Si el cliente quiere que la numeración también siga la fecha de llegada, es otro cambio.
+- El chofer se muestra como «Apellidos Nombres» con `apellidosNombres()`: toma los dos últimos
+  términos como apellidos. El nombre se guarda en un solo campo; un apellido compuesto queda
+  partido. Separar nombres y apellidos en la ficha sería la solución de fondo.
+- El listado deja visibles solo las doce columnas de la planilla, en su orden; el resto queda
+  oculto (no eliminado), para no perder los filtros por cliente o tramo.
+
+## 21. Fotos de documentos de conductores y móviles
+
+- Tabla `Adjunto` (entidad, id, tipo), uno por tipo de documento; los tipos están en
+  `DOCUMENTOS_ADJUNTOS` (shared). Sin llave foránea, porque sirve a dos tablas: al eliminar el
+  conductor o el móvil, la API borra sus adjuntos en la misma transacción.
+- El contenido va **en la base** (`bytea`) y no en un volumen: entra en el `pg_dump` diario sin
+  tocar `compose.vps.yml` ni los respaldos. Para que eso no pese, la web achica cada foto a 1.800
+  px y JPEG antes de subirla (unos cientos de KB) y la API rechaza más de 5 MB. Con el parque
+  actual (86 móviles × 5 y 37 conductores × 2) son como máximo ~500 archivos. Si el respaldo
+  crece demasiado, el paso siguiente es moverlos a un volumen.
+- Se suben con `multipart/form-data` (multer, que ya trae NestJS) y se leen con la sesión: la web
+  pide el archivo con su token y lo muestra desde memoria, porque un `<img src>` directo a la API
+  no lleva el token (y la web y la API están en dominios distintos).
+- Cada alta, reemplazo o baja queda en la auditoría del conductor o del móvil.
+- La app móvil no muestra aún los adjuntos ni los documentos nuevos.

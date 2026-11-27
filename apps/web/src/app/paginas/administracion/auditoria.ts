@@ -19,6 +19,7 @@ const ENTIDADES: Record<string, string> = {
   ValeDinero: 'Vale de dinero',
   ValeCombustible: 'Vale de combustible',
   Rendicion: 'Rendición',
+  AvisoRecepcion: 'Aviso de recepción',
   Empresa: 'Empresa',
   Cliente: 'Cliente',
   Packing: 'Packing',
@@ -46,6 +47,7 @@ const RUTAS: Record<string, string> = {
   ValeDinero: '/operacion/vales-dinero',
   ValeCombustible: '/operacion/vales-combustible',
   Rendicion: '/operacion/rendiciones',
+  AvisoRecepcion: '/operacion/avisos-recepcion',
 };
 
 /** Nombres de campo que no salen bien solo separando las palabras. */

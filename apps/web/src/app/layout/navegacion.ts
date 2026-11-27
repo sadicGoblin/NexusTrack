@@ -39,6 +39,11 @@ export const MENU: GrupoMenu[] = [
         ruta: '/operacion/vales-combustible',
       },
       { etiqueta: 'Rendiciones', icono: 'pi pi-receipt', ruta: '/operacion/rendiciones' },
+      {
+        etiqueta: 'Avisos de recepción',
+        icono: 'pi pi-inbox',
+        ruta: '/operacion/avisos-recepcion',
+      },
       { etiqueta: 'Estadías', icono: 'pi pi-hourglass', ruta: '/operacion/estadias' },
       {
         etiqueta: 'Cuentas de conductores',

@@ -23,12 +23,12 @@
   >
 } @else if (corrigiendo()) {
   <p-message severity="warn" class="aviso-anulado"
-    >Flete cerrado: la orden de carga ya fue rendida. Como administrador puede corregirla; los
+    >Flete cerrado: ya tiene su {{ documentoCierre() }}. Como administrador puede corregirla; los
     cambios quedan registrados en Auditoría.</p-message
   >
 } @else if (dto()?.estado === 'CERRADA') {
   <p-message severity="success" class="aviso-anulado"
-    >Flete cerrado: la orden de carga ya fue rendida. La orden no admite cambios.</p-message
+    >Flete cerrado: ya tiene su {{ documentoCierre() }}. La orden no admite cambios.</p-message
   >
 }
 
@@ -78,6 +78,64 @@
           <p class="vacio">Aún no tiene orden de carga.</p>
         }
       </article>
+
+      @if (d.conductorTipo === 'TRABAJADOR') {
+        <article class="panel">
+          <header>
+            <i class="pi pi-receipt" aria-hidden="true"></i>
+            <h3>Rendición</h3>
+            @if (!d.rendicionId && activa() && puedeFinanzas()) {
+              <p-button
+                label="Crear"
+                icon="pi pi-plus"
+                size="small"
+                [outlined]="true"
+                routerLink="/operacion/rendiciones/nuevo"
+                [queryParams]="{ retiro: d.id }"
+                ariaLabel="Crear rendición"
+              />
+            }
+          </header>
+          @if (d.rendicionId) {
+            <a class="item" [routerLink]="['/operacion/rendiciones', d.rendicionId]">
+              <span class="numero">N° {{ d.rendicionNumero | correlativo }}</span>
+              <span class="nt-tenue">Ver rendición</span>
+              <i class="pi pi-angle-right ir" aria-hidden="true"></i>
+            </a>
+          } @else {
+            <p class="vacio">Aún no se rinde. Se puede rendir con o sin orden de carga.</p>
+          }
+        </article>
+      } @else {
+        <article class="panel">
+          <header>
+            <i class="pi pi-inbox" aria-hidden="true"></i>
+            <h3>Aviso de recepción</h3>
+            @if (!d.avisoId && activa() && puedeFinanzas()) {
+              <p-button
+                label="Crear"
+                icon="pi pi-plus"
+                size="small"
+                [outlined]="true"
+                routerLink="/operacion/avisos-recepcion/nuevo"
+                [queryParams]="{ retiro: d.id }"
+                ariaLabel="Crear aviso de recepción de guías"
+              />
+            }
+          </header>
+          @if (d.avisoId) {
+            <a class="item" [routerLink]="['/operacion/avisos-recepcion', d.avisoId]">
+              <span class="numero">N° {{ d.avisoNumero | correlativo }}</span>
+              <span class="nt-tenue">Ver aviso de recepción</span>
+              <i class="pi pi-angle-right ir" aria-hidden="true"></i>
+            </a>
+          } @else {
+            <p class="vacio">
+              Flete de un fletero: no rinde gastos, se cierra con el aviso de recepción de guías.
+            </p>
+          }
+        </article>
+      }
 
       <article class="panel">
         <header>
@@ -163,7 +221,7 @@
   }
   .relacionados {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
     gap: 1rem;
     align-items: start;
   }

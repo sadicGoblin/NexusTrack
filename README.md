@@ -3,7 +3,8 @@
 Plataforma web de gestión de fletes: mantenedores de empresas, clientes, packings, móviles,
 conductores, asignaciones y tarifas, y el flujo operativo completo de cada flete
 (orden de retiro → orden de carga con guías y hoja de ruta → vales de dinero y combustible →
-rendición), con exportación a PDF y Excel.
+rendición del conductor de la casa o aviso de recepción de guías del fletero), con exportación a
+PDF y Excel.
 
 - Requerimientos funcionales: [docs/NexusTrack.md](docs/NexusTrack.md)
 - Plan y estado de construcción: [docs/plan.md](docs/plan.md)

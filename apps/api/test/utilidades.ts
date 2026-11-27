@@ -30,6 +30,12 @@ export function clienteHttp(app: INestApplication, token: string) {
         .send(body ?? {}),
     put: (url: string, body: object) =>
       s().put(`/api${url}`).set(auth).send(body),
+    /** Sube un archivo (multipart) en el campo «archivo». */
+    subir: (
+      url: string,
+      contenido: Buffer,
+      archivo: { filename: string; contentType: string },
+    ) => s().put(`/api${url}`).set(auth).attach('archivo', contenido, archivo),
     delete: (url: string) => s().delete(`/api${url}`).set(auth),
   };
 }

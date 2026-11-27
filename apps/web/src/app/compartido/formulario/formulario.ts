@@ -25,6 +25,7 @@ export type TipoCampo =
   | 'hora'
   | 'booleano'
   | 'select'
+  | 'multiselect'
   | 'calculado';
 
 export interface CampoFormulario {
@@ -53,6 +54,10 @@ export interface CampoFormulario {
   soloCreacion?: boolean;
   /** Lo asigna el sistema (por ejemplo, el código PK-001): no se muestra al crear ni se envía. */
   automatico?: boolean;
+  /** No se dibuja mientras devuelva true (por ejemplo, según la trazabilidad elegida). */
+  oculto?: (valores: Record<string, any>) => boolean;
+  /** Selección múltiple: cuántas opciones se pueden elegir. */
+  maxSeleccion?: number;
 }
 
 const MENSAJES: Record<string, (e: any) => string> = {
@@ -112,6 +117,7 @@ export function construirFormulario(
 }
 
 function aControl(c: CampoFormulario, valor: unknown): unknown {
+  if (c.tipo === 'multiselect') return Array.isArray(valor) ? [...valor] : [];
   if (valor === undefined) return c.tipo === 'booleano' ? true : null;
   if (c.tipo === 'fecha') return isoADate(valor as string);
   if (c.tipo === 'porcentaje')
@@ -135,6 +141,7 @@ export function aEntrada(campos: CampoFormulario[], form: FormGroup): Record<str
       v = Math.round((v as number) * 100) / 10000;
     if (c.tipo === 'rut' && v) v = formatearRut(v as string);
     if (c.formatear && typeof v === 'string') v = c.formatear(v);
+    if (c.tipo === 'multiselect') v = Array.isArray(v) ? v : [];
     salida[c.campo] = v ?? null;
   }
   return salida;

@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import {
   TIPO_RENDICION_ETIQUETA,
+  type AvisoRecepcionDto,
   type HojaRutaDto,
   type OrdenCargaDto,
   type RendicionDto,
@@ -44,6 +45,9 @@ export class ListaOrdenesRetiro {
       { campo: 'puertoEmbarque', titulo: 'Puerto', filtro: 'lista', oculta: true },
       { campo: 'nave', titulo: 'Nave', oculta: true },
       { campo: 'booking', titulo: 'Booking', oculta: true },
+      { campo: 'numeroContenedor', titulo: 'N° contenedor', oculta: true },
+      { campo: 'numeroSello', titulo: 'N° sello', oculta: true },
+      { campo: 'packingCarga', titulo: 'Packing de carga', filtro: 'lista', oculta: true },
       { campo: 'ordenCargaNumero', titulo: 'Orden carga', tipo: 'correlativo' },
     ],
   };
@@ -174,6 +178,7 @@ export class ListaValesCombustible {
       cliente: v.retiro.cliente,
       camion: v.camion,
       remolque: v.remolque,
+      kilometraje: v.kilometraje,
       sitioEntrega: v.sitioEntrega,
       formaPago: v.formaPago,
       tipoDocumento: v.tipoDocumento,
@@ -193,6 +198,7 @@ export class ListaValesCombustible {
       { campo: 'cliente', titulo: 'Cliente', filtro: 'lista', oculta: true },
       { campo: 'camion', titulo: 'Camión', filtro: 'lista' },
       { campo: 'remolque', titulo: 'Remolque', filtro: 'lista' },
+      { campo: 'kilometraje', titulo: 'Kilometraje', tipo: 'numero' },
       { campo: 'sitioEntrega', titulo: 'Sitio entrega', filtro: 'lista' },
       { campo: 'formaPago', titulo: 'Forma de pago', filtro: 'lista', oculta: true },
       { campo: 'tipoDocumento', titulo: 'Tipo documento', filtro: 'lista', oculta: true },
@@ -214,7 +220,7 @@ export class ListaRendiciones {
   readonly config: ConfigListado = {
     titulo: 'Rendiciones',
     descripcion:
-      'Rendición de gastos y viáticos de cada orden de carga y de cada estadía (mismo correlativo).',
+      'Rendición de gastos y viáticos de cada orden de retiro (con o sin orden de carga) y de cada estadía, mismo correlativo. Solo de conductores de la casa.',
     recurso: 'rendiciones',
     claveEstado: 'rendiciones',
     estados: ['EMITIDO', 'ANULADO'],
@@ -250,8 +256,8 @@ export class ListaRendiciones {
       { campo: 'estado', titulo: 'Estado', tipo: 'estado' },
       { campo: 'tipo', titulo: 'Tipo', filtro: 'lista' },
       { campo: 'hojaRuta', titulo: 'Hoja de ruta', tipo: 'correlativo', oculta: true },
-      { campo: 'ordenCarga', titulo: 'Orden carga', tipo: 'correlativo' },
-      { campo: 'retiro', titulo: 'Orden retiro', tipo: 'correlativo', oculta: true },
+      { campo: 'retiro', titulo: 'Orden retiro', tipo: 'correlativo' },
+      { campo: 'ordenCarga', titulo: 'Orden carga', tipo: 'correlativo', oculta: true },
       { campo: 'conductor', titulo: 'Conductor', filtro: 'lista' },
       { campo: 'cliente', titulo: 'Cliente', filtro: 'lista' },
       { campo: 'patenteCamion', titulo: 'Camión', filtro: 'lista' },
@@ -264,6 +270,64 @@ export class ListaRendiciones {
       { campo: 'totalViaticos', titulo: 'Viáticos', tipo: 'pesos' },
       { campo: 'totalOtrosGastos', titulo: 'Otros gastos', tipo: 'pesos' },
       { campo: 'totalGeneral', titulo: 'Total', tipo: 'pesos' },
+    ],
+  };
+}
+
+@Component({
+  selector: 'nt-lista-avisos-recepcion',
+  imports: [ListadoDocumentos],
+  template: `<nt-listado-documentos [config]="config" />`,
+})
+export class ListaAvisosRecepcion {
+  readonly config: ConfigListado = {
+    titulo: 'Avisos de recepción de guías',
+    descripcion:
+      'Documento con que los fleteros (conductores terceros) cierran cada flete, en lugar de la rendición. No lleva gastos: el flete se valoriza con las guías de la orden de carga.',
+    recurso: 'avisos-recepcion',
+    claveEstado: 'avisos-recepcion',
+    estados: ['EMITIDO', 'ANULADO'],
+    todos: 'Todos',
+    etiquetaNuevo: 'Nuevo aviso de recepción',
+    permisoNuevo: 'editarFinanzas',
+    aplanar: (a: AvisoRecepcionDto) => ({
+      id: a.id,
+      numero: a.numero,
+      fecha: a.fecha,
+      estado: a.estado,
+      retiro: a.retiro.numero,
+      ordenCarga: a.ordenCargaNumero,
+      empresa: a.retiro.empresa,
+      conductor: a.retiro.conductor,
+      camion: a.retiro.camion,
+      cliente: a.retiro.cliente,
+      origen: a.retiro.origen,
+      destino: a.retiro.destino,
+      contenedor: a.retiro.numeroContenedor,
+      retiradoEn: a.retiradoEn,
+      estadia: a.conEstadia,
+      guias: a.guias.map((g) => g.numeroGuia).join(' - '),
+      productos: a.productos,
+      totalNeto: a.totalNeto,
+    }),
+    columnas: [
+      { campo: 'numero', titulo: 'N°', tipo: 'correlativo', ancho: '6rem' },
+      { campo: 'fecha', titulo: 'Fecha', tipo: 'fecha' },
+      { campo: 'estado', titulo: 'Estado', tipo: 'estado' },
+      { campo: 'retiro', titulo: 'Orden retiro', tipo: 'correlativo' },
+      { campo: 'ordenCarga', titulo: 'Orden carga', tipo: 'correlativo', oculta: true },
+      { campo: 'empresa', titulo: 'Dueño', filtro: 'lista' },
+      { campo: 'conductor', titulo: 'Chofer', filtro: 'lista' },
+      { campo: 'camion', titulo: 'Patente', filtro: 'lista' },
+      { campo: 'cliente', titulo: 'Cliente', filtro: 'lista' },
+      { campo: 'origen', titulo: 'Origen', filtro: 'lista' },
+      { campo: 'destino', titulo: 'Destino', filtro: 'lista' },
+      { campo: 'contenedor', titulo: 'Contenedor', oculta: true },
+      { campo: 'retiradoEn', titulo: 'Retirado en', filtro: 'lista', oculta: true },
+      { campo: 'estadia', titulo: 'Estadía', tipo: 'booleano' },
+      { campo: 'guias', titulo: 'G.D. N°' },
+      { campo: 'productos', titulo: 'Productos', oculta: true },
+      { campo: 'totalNeto', titulo: 'Valor flete', tipo: 'pesos' },
     ],
   };
 }
@@ -328,7 +392,7 @@ export class ListaHojasRuta {
   readonly config: ConfigListado = {
     titulo: 'Hojas de ruta',
     descripcion:
-      'Una por flete con guías y una por estadía, numeradas por fecha de carga (o de inicio de la estadía). Si se ingresa una con fecha anterior, las siguientes se corren.',
+      'Solo de conductores de la casa (tipo Trabajador): una por flete y una por estadía, numeradas por fecha. La fecha que se muestra es la de llegada anotada en la rendición. Si se ingresa una con fecha anterior, las siguientes se corren.',
     recurso: 'hojas-ruta',
     claveEstado: 'hojas-ruta',
     estados: ['ABIERTA', 'RENDIDA'],
@@ -336,27 +400,33 @@ export class ListaHojasRuta {
     aplanar: (h: HojaRutaDto) => ({
       ...h,
       tipo: TIPO_RENDICION_ETIQUETA[h.tipo],
+      // La fecha de la hoja es la de llegada de la rendición; sin rendir aún no tiene.
+      fechaHoja: h.fechaLlegada,
+      fechaOrden: h.fecha,
     }),
+    // Las columnas de la planilla de hojas de ruta, en su orden; el resto queda oculto.
     columnas: [
       { campo: 'numero', titulo: 'N° hoja', tipo: 'correlativo', ancho: '6rem' },
-      { campo: 'fecha', titulo: 'Fecha', tipo: 'fecha' },
-      { campo: 'estado', titulo: 'Estado', tipo: 'estado' },
-      { campo: 'tipo', titulo: 'Tipo', filtro: 'lista' },
+      { campo: 'fechaHoja', titulo: 'Fecha', tipo: 'fecha' },
       { campo: 'origen', titulo: 'Origen', filtro: 'lista' },
       { campo: 'destino', titulo: 'Destino', filtro: 'lista' },
-      { campo: 'conductor', titulo: 'Chofer', filtro: 'lista', ancho: '12rem' },
+      { campo: 'conductor', titulo: 'Chofer', filtro: 'lista', ancho: '14rem' },
       { campo: 'patenteCamion', titulo: 'Patente', filtro: 'lista' },
-      { campo: 'patenteRemolque', titulo: 'Remolque', filtro: 'lista', oculta: true },
-      { campo: 'cliente', titulo: 'Cliente', filtro: 'lista', oculta: true },
-      { campo: 'tramo', titulo: 'Tramo', filtro: 'lista', oculta: true },
-      { campo: 'ordenCargaNumero', titulo: 'Orden carga', tipo: 'correlativo', oculta: true },
-      { campo: 'rendicionNumero', titulo: 'Rendición', tipo: 'correlativo', oculta: true },
-      { campo: 'totalGastos', titulo: 'Gastos total', tipo: 'pesos' },
+      { campo: 'totalGastos', titulo: 'Gasto total', tipo: 'pesos' },
       { campo: 'peajes', titulo: 'Peajes', tipo: 'pesos' },
       { campo: 'cargaDescarga', titulo: 'Carga y descarga', tipo: 'pesos' },
       { campo: 'viaticos', titulo: 'Viáticos', tipo: 'pesos' },
       { campo: 'varios', titulo: 'Varios', tipo: 'pesos' },
       { campo: 'petroleo', titulo: 'Petróleo', tipo: 'pesos' },
+      { campo: 'estado', titulo: 'Estado', tipo: 'estado', oculta: true },
+      { campo: 'tipo', titulo: 'Tipo', filtro: 'lista', oculta: true },
+      { campo: 'fechaOrden', titulo: 'Fecha de carga o inicio', tipo: 'fecha', oculta: true },
+      { campo: 'patenteRemolque', titulo: 'Remolque', filtro: 'lista', oculta: true },
+      { campo: 'cliente', titulo: 'Cliente', filtro: 'lista', oculta: true },
+      { campo: 'tramo', titulo: 'Tramo', filtro: 'lista', oculta: true },
+      { campo: 'ordenRetiroNumero', titulo: 'Orden retiro', tipo: 'correlativo', oculta: true },
+      { campo: 'ordenCargaNumero', titulo: 'Orden carga', tipo: 'correlativo', oculta: true },
+      { campo: 'rendicionNumero', titulo: 'Rendición', tipo: 'correlativo', oculta: true },
     ],
   };
 }

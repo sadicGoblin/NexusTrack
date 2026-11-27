@@ -32,6 +32,7 @@ import {
   Opcion,
   Texto,
 } from '../comun/validacion.js';
+import { eliminarAdjuntos } from '../adjuntos/adjuntos.js';
 import { AuditoriaService } from '../comun/auditoria.service.js';
 import { ReferenciasService } from '../comun/referencias.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -226,6 +227,7 @@ export class MovilesService {
             'No se puede eliminar el móvil: tiene asignaciones o documentos asociados. Si ya no se usa, desactívelo.',
           ),
         );
+      await eliminarAdjuntos(tx, 'Movil', id);
       await this.auditoria.registrar(tx, {
         entidad: 'Movil',
         entidadId: id,

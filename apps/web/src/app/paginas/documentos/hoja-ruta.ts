@@ -57,7 +57,14 @@ import { ResumenRetiro } from '../../compartido/documentos/resumen-retiro';
       <section class="nt-tarjeta">
         <div class="nt-tarjeta-titulo"><h2>Hoja de ruta</h2></div>
         <div class="nt-grilla">
-          <nt-dato etiqueta="Fecha" [valor]="(h.fecha | fecha) + (h.hora ? ' ' + h.hora : '')" />
+          <nt-dato
+            etiqueta="Fecha de llegada"
+            [valor]="h.fechaLlegada ? (h.fechaLlegada | fecha) : 'Sin rendir'"
+          />
+          <nt-dato
+            [etiqueta]="h.tipo === 'ESTADIA' ? 'Inicio' : h.ordenCargaId ? 'Carga' : 'Salida'"
+            [valor]="(h.fecha | fecha) + (h.hora ? ' ' + h.hora : '')"
+          />
           <nt-dato etiqueta="Tipo" [valor]="tipo()" />
           <nt-dato etiqueta="Origen" [valor]="h.origen" />
           <nt-dato etiqueta="Destino" [valor]="h.destino" />
@@ -98,7 +105,7 @@ import { ResumenRetiro } from '../../compartido/documentos/resumen-retiro';
                 size="small"
                 [outlined]="true"
                 routerLink="/operacion/rendiciones/nuevo"
-                [queryParams]="{ carga: h.ordenCargaId }"
+                [queryParams]="{ retiro: h.ordenRetiroId }"
               />
             }
           }

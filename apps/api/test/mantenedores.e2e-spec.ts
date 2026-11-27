@@ -379,4 +379,126 @@ describe('Datos iniciales y mantenedores', () => {
     const r = await c.delete(`/empresas/${bb.id}`).expect(409);
     expect(r.body.message).toMatch(/desactívela/);
   });
+
+  it('adjunta las fotos de los documentos de conductores y móviles', async () => {
+    const conductor = (await c.get('/conductores').expect(200)).body[0];
+    const foto = Buffer.from('foto-de-prueba');
+    const jpg = { filename: 'Licencia María.jpg', contentType: 'image/jpeg' };
+
+    // Cada registro acepta solo sus tipos de documento, y solo fotos o PDF.
+    expect(
+      (
+        await c
+          .subir(`/adjuntos/Conductor/${conductor.id}/PADRON`, foto, jpg)
+          .expect(400)
+      ).body.message,
+    ).toMatch(/no corresponde/);
+    expect(
+      (
+        await c
+          .subir(`/adjuntos/Conductor/${conductor.id}/LICENCIA`, foto, {
+            filename: 'licencia.exe',
+            contentType: 'application/octet-stream',
+          })
+          .expect(400)
+      ).body.message,
+    ).toMatch(/foto .* o un PDF/);
+    await c.subir('/adjuntos/Conductor/999999/LICENCIA', foto, jpg).expect(404);
+
+    const licencia = (
+      await c
+        .subir(`/adjuntos/Conductor/${conductor.id}/LICENCIA`, foto, jpg)
+        .expect(200)
+    ).body;
+    expect(licencia).toMatchObject({
+      entidad: 'Conductor',
+      entidadId: conductor.id,
+      tipo: 'LICENCIA',
+      titulo: 'Licencia de conducir',
+      nombre: 'Licencia María.jpg',
+      mime: 'image/jpeg',
+      tamano: foto.length,
+    });
+    const contenido = await c
+      .get(`/adjuntos/${licencia.id}/contenido`)
+      .buffer(true)
+      .parse((res, fin) => {
+        const partes: Buffer[] = [];
+        res.on('data', (p: Buffer) => partes.push(p));
+        res.on('end', () => fin(null, Buffer.concat(partes)));
+      })
+      .expect(200);
+    expect(contenido.headers['content-type']).toMatch(/image\/jpeg/);
+    expect((contenido.body as Buffer).equals(foto)).toBe(true);
+
+    // Subir otro del mismo tipo lo reemplaza: sigue habiendo uno.
+    const pdf = Buffer.from('%PDF-1.4 prueba');
+    const reemplazo = (
+      await c
+        .subir(`/adjuntos/Conductor/${conductor.id}/LICENCIA`, pdf, {
+          filename: 'licencia.pdf',
+          contentType: 'application/pdf',
+        })
+        .expect(200)
+    ).body;
+    expect(reemplazo).toMatchObject({
+      id: licencia.id,
+      nombre: 'licencia.pdf',
+      mime: 'application/pdf',
+    });
+    await c
+      .subir(`/adjuntos/Conductor/${conductor.id}/CARNET`, foto, jpg)
+      .expect(200);
+    const lista = (
+      await c
+        .get(`/adjuntos?entidad=Conductor&entidadId=${conductor.id}`)
+        .expect(200)
+    ).body;
+    expect(lista.map((a: { tipo: string }) => a.tipo)).toEqual([
+      'CARNET',
+      'LICENCIA',
+    ]);
+
+    // Queda en la auditoría del conductor y se puede quitar.
+    const historial = (
+      await c
+        .get(`/auditoria?entidad=Conductor&entidadId=${conductor.id}`)
+        .expect(200)
+    ).body;
+    expect(historial[0].cambios).toHaveProperty([
+      'Documento: Carnet de identidad',
+    ]);
+    await c.delete(`/adjuntos/${licencia.id}`).expect(204);
+    await c.get(`/adjuntos/${licencia.id}/contenido`).expect(404);
+
+    // Los cinco documentos del móvil; al eliminar el móvil se van con él.
+    const movil = (
+      await c
+        .post('/moviles', {
+          patente: 'ZZZZ99',
+          tipoId: id('TIPO_MOVIL', 'CAMION'),
+          empresaId: conductor.empresaId,
+        })
+        .expect(201)
+    ).body;
+    for (const tipo of [
+      'PADRON',
+      'PERMISO_CIRCULACION',
+      'REVISION_TECNICA',
+      'CERTIFICADO_EMISIONES',
+      'SOAP',
+    ]) {
+      await c
+        .subir(`/adjuntos/Movil/${movil.id}/${tipo}`, foto, jpg)
+        .expect(200);
+    }
+    await c
+      .subir(`/adjuntos/Movil/${movil.id}/LICENCIA`, foto, jpg)
+      .expect(400);
+    const prisma = app.get(PrismaService);
+    const delMovil = { entidad: 'Movil', entidadId: movil.id };
+    expect(await prisma.adjunto.count({ where: delMovil })).toBe(5);
+    await c.delete(`/moviles/${movil.id}`).expect(204);
+    expect(await prisma.adjunto.count({ where: delMovil })).toBe(0);
+  });
 });

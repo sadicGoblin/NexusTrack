@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import {
+  apellidosNombres,
   ORIGEN_ESTADIA,
   type FormatoExportacion,
   type HojaRutaDetalleDto,
@@ -31,6 +32,7 @@ import { etiquetaEstado, tramoDeCarga } from './retiro.mapper.js';
 const gastos = {
   id: true,
   numero: true,
+  fechaLlegada: true,
   peajes: true,
   carga: true,
   descarga: true,
@@ -75,6 +77,27 @@ const seleccionEstadia = {
   destino: { select: { valor: true } },
 } satisfies Prisma.RendicionSelect;
 
+/** Flete rendido sin orden de carga: la hoja de ruta es la de su rendición. */
+const seleccionRendicion = {
+  ...gastos,
+  hojaRuta: true,
+  fecha: true,
+  fechaSalida: true,
+  horaSalida: true,
+  ordenRetiro: {
+    select: {
+      id: true,
+      numero: true,
+      cliente: { select: { nombre: true } },
+      origen: { select: { valor: true } },
+      destino: { select: { valor: true } },
+      conductor: { select: { nombre: true } },
+      camion: { select: { patente: true } },
+      remolque: { select: { patente: true } },
+    },
+  },
+} satisfies Prisma.RendicionSelect;
+
 type Gastos = Prisma.RendicionGetPayload<{ select: typeof gastos }>;
 
 function aGastos(r: Gastos | undefined) {
@@ -99,11 +122,12 @@ function deCarga(
     numero: c.hojaRuta!,
     tipo: 'FLETE',
     fecha: aIso(c.fechaCarga)!,
+    fechaLlegada: aIso(c.rendiciones[0]?.fechaLlegada),
     hora: c.horaCarga,
     estado: c.estado,
     origen: o.origen.valor,
     destino: o.destino.valor,
-    conductor: o.conductor.nombre,
+    conductor: apellidosNombres(o.conductor.nombre),
     patenteCamion: c.patenteCamion,
     patenteRemolque: c.patenteRemolque,
     cliente: o.cliente.nombre,
@@ -124,11 +148,12 @@ function deEstadia(
     numero: r.hojaRuta!,
     tipo: 'ESTADIA',
     fecha: aIso(r.fechaSalida)!,
+    fechaLlegada: aIso(r.fechaLlegada),
     hora: r.horaSalida,
     estado: 'RENDIDA',
     origen: ORIGEN_ESTADIA,
     destino: r.destino!.valor,
-    conductor: r.conductor!.nombre,
+    conductor: apellidosNombres(r.conductor!.nombre),
     patenteCamion: r.camion!.patente,
     patenteRemolque: r.remolque?.patente ?? null,
     cliente: null,
@@ -141,18 +166,46 @@ function deEstadia(
   };
 }
 
+function deRendicion(
+  r: Prisma.RendicionGetPayload<{ select: typeof seleccionRendicion }>,
+): HojaRutaDto {
+  const o = r.ordenRetiro!;
+  return {
+    id: `R${r.id}`,
+    numero: r.hojaRuta!,
+    tipo: 'FLETE',
+    fecha: aIso(r.fechaSalida ?? r.fecha)!,
+    fechaLlegada: aIso(r.fechaLlegada),
+    hora: r.horaSalida,
+    estado: 'RENDIDA',
+    origen: o.origen.valor,
+    destino: o.destino.valor,
+    conductor: apellidosNombres(o.conductor.nombre),
+    patenteCamion: o.camion.patente,
+    patenteRemolque: o.remolque?.patente ?? null,
+    cliente: o.cliente.nombre,
+    tramo: null,
+    ordenRetiroId: o.id,
+    ordenRetiroNumero: o.numero,
+    ordenCargaId: null,
+    ordenCargaNumero: null,
+    ...aGastos(r),
+  };
+}
+
 const correlativo = (n: number | null) =>
   n ? String(n).padStart(6, '0') : null;
 
-/** «C12» (orden de carga 12) o «E5» (estadía 5). */
-function leerId(id: string): { tipo: 'C' | 'E'; id: number } | null {
-  const m = /^([CE])(\d+)$/.exec(id);
-  return m ? { tipo: m[1] as 'C' | 'E', id: Number(m[2]) } : null;
+/** «C12» (orden de carga 12), «R7» (rendición 7 de un flete sin orden de carga) o «E5» (estadía 5). */
+function leerId(id: string): { tipo: 'C' | 'R' | 'E'; id: number } | null {
+  const m = /^([CRE])(\d+)$/.exec(id);
+  return m ? { tipo: m[1] as 'C' | 'R' | 'E', id: Number(m[2]) } : null;
 }
 
 /**
- * Hojas de ruta: una por flete con guías y una por estadía, numeradas por fecha. Se calculan desde
- * la orden de carga (o la estadía) y su rendición; no tienen tabla propia.
+ * Hojas de ruta, solo de conductores de la casa: una por flete (con guías, o rendido sin orden de
+ * carga) y una por estadía, numeradas por fecha. Se calculan desde la orden de carga (o la
+ * rendición) y no tienen tabla propia: el N° lo asigna renumerar_hojas_ruta().
  */
 @Injectable()
 export class HojasRutaService {
@@ -165,7 +218,7 @@ export class HojasRutaService {
 
   async listar(f: FiltroFechasDto): Promise<HojaRutaDto[]> {
     const rango = rangoFechas(f.desde, f.hasta);
-    const [cargas, estadias] = await Promise.all([
+    const [cargas, estadias, sinCarga] = await Promise.all([
       this.prisma.ordenCarga.findMany({
         where: { hojaRuta: { not: null }, fechaCarga: rango },
         select: seleccionCarga,
@@ -176,10 +229,29 @@ export class HojasRutaService {
         select: seleccionEstadia,
         take: 5000,
       }),
+      this.prisma.rendicion.findMany({
+        where: {
+          tipo: 'FLETE',
+          ordenCargaId: null,
+          hojaRuta: { not: null },
+          ...(rango
+            ? {
+                OR: [
+                  { fechaSalida: rango },
+                  { fechaSalida: null, fecha: rango },
+                ],
+              }
+            : {}),
+        },
+        select: seleccionRendicion,
+        take: 5000,
+      }),
     ]);
-    return [...cargas.map(deCarga), ...estadias.map(deEstadia)].sort(
-      (a, b) => b.numero - a.numero,
-    );
+    return [
+      ...cargas.map(deCarga),
+      ...estadias.map(deEstadia),
+      ...sinCarga.map(deRendicion),
+    ].sort((a, b) => b.numero - a.numero);
   }
 
   async obtener(id: string): Promise<HojaRutaDetalleDto> {
@@ -208,6 +280,22 @@ export class HojasRutaService {
           ordenCarga: null,
           rendicion: await this.rendiciones.obtener(r.id),
         };
+    } else if (clave?.tipo === 'R') {
+      const r = await this.prisma.rendicion.findFirst({
+        where: {
+          id: clave.id,
+          tipo: 'FLETE',
+          ordenCargaId: null,
+          hojaRuta: { not: null },
+        },
+        select: seleccionRendicion,
+      });
+      if (r)
+        return {
+          ...deRendicion(r),
+          ordenCarga: null,
+          rendicion: await this.rendiciones.obtener(r.id),
+        };
     }
     throw noEncontrado('La hoja de ruta');
   }
@@ -228,7 +316,11 @@ export class HojasRutaService {
           {
             titulo: 'Hoja de ruta',
             campos: [
-              { etiqueta: 'Fecha', valor: h.fecha, tipo: 'fecha' },
+              {
+                etiqueta: 'Fecha',
+                valor: h.fechaLlegada ?? h.fecha,
+                tipo: 'fecha',
+              },
               { etiqueta: 'Origen', valor: h.origen },
               { etiqueta: 'Destino', valor: h.destino },
               {

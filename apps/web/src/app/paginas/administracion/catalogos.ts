@@ -3,7 +3,6 @@ import { FormsModule } from '@angular/forms';
 import { MessageService } from 'primeng/api';
 import { Button } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
-import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
 import { Listbox } from 'primeng/listbox';
 import { ToggleSwitch } from 'primeng/toggleswitch';
@@ -14,14 +13,14 @@ import { TablaDatos, type ColumnaTabla } from '../../compartido/tabla/tabla-dato
 
 @Component({
   selector: 'nt-catalogos',
-  imports: [TablaDatos, FormsModule, Listbox, Button, Dialog, InputText, InputNumber, ToggleSwitch],
+  imports: [TablaDatos, FormsModule, Listbox, Button, Dialog, InputText, ToggleSwitch],
   template: `
     <div class="nt-encabezado">
       <div>
         <h1>Catálogos</h1>
         <p>
-          Listas maestras que alimentan los desplegables (hoja BaseDatos). Un valor en uso no se
-          borra: se desactiva.
+          Listas maestras que alimentan los desplegables (hoja BaseDatos), siempre en orden
+          alfabético. Un valor en uso no se borra: se desactiva.
         </p>
       </div>
     </div>
@@ -62,8 +61,8 @@ import { TablaDatos, type ColumnaTabla } from '../../compartido/tabla/tabla-dato
         </nt-tabla>
         @if (meta().sistema) {
           <p class="nt-tenue nota">
-            Este catálogo lo usa la lógica del sistema: se pueden renombrar, reordenar o desactivar
-            sus valores, pero no crear nuevos.
+            Este catálogo lo usa la lógica del sistema: se pueden renombrar o desactivar sus
+            valores, pero no crear nuevos.
           </p>
         }
       </div>
@@ -86,11 +85,6 @@ import { TablaDatos, type ColumnaTabla } from '../../compartido/tabla/tabla-dato
             maxlength="120"
             style="text-transform: uppercase"
           />
-        </div>
-        <div class="nt-campo">
-          <label for="cat-orden">Orden</label>
-          <p-inputnumber inputId="cat-orden" [(ngModel)]="orden" [min]="0" [useGrouping]="false" />
-          <small class="nt-ayuda">Posición en las listas desplegables.</small>
         </div>
         <div class="nt-campo">
           <label for="cat-activo">Activo</label>
@@ -149,7 +143,6 @@ export class Catalogos implements OnInit {
   readonly items = computed(() => this.maestros.catalogos().filter((c) => c.tipo === this.tipo()));
 
   readonly columnas: ColumnaTabla[] = [
-    { campo: 'orden', titulo: 'Orden', tipo: 'numero', ancho: '6rem' },
     { campo: 'valor', titulo: 'Valor' },
     { campo: 'codigo', titulo: 'Código de sistema', oculta: true },
     { campo: 'activo', titulo: 'Activo', tipo: 'booleano' },
@@ -159,7 +152,6 @@ export class Catalogos implements OnInit {
   readonly guardando = signal(false);
   readonly editando = signal<CatalogoItemDto | null>(null);
   valor = '';
-  orden: number | null = null;
   activo = true;
 
   readonly cargando = signal(true);
@@ -175,7 +167,6 @@ export class Catalogos implements OnInit {
   abrir(item: CatalogoItemDto | null): void {
     this.editando.set(item);
     this.valor = item?.valor ?? '';
-    this.orden = item?.orden ?? null;
     this.activo = item?.activo ?? true;
     this.dialogo.set(true);
   }
@@ -185,7 +176,6 @@ export class Catalogos implements OnInit {
     const entrada = {
       tipo: this.tipo(),
       valor: this.valor.trim().toUpperCase(),
-      orden: this.orden ?? undefined,
       activo: this.activo,
     };
     this.guardando.set(true);

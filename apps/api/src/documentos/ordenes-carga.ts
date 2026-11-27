@@ -18,6 +18,7 @@ import {
   EstadoOrdenCarga,
   totalLineaGuia,
   type FormatoExportacion,
+  type GuiaFleteDto,
   type GuiaFleteInput,
   type OrdenCargaDto,
   type OrdenCargaInput,
@@ -65,6 +66,7 @@ class GuiaDtoIn implements GuiaFleteInput {
     number | null;
   @Decimal('Cantidad especie', { opcional: true, min: 0, max: 1_000_000 })
   cantidadEspecie?: number | null;
+  /** Se ignora: el N° de contenedor se digita en la orden de retiro. */
   @Texto('N° contenedor', { opcional: true, max: 30, mayusculas: true })
   numeroContenedor?: string | null;
   @Id('Tramo/Tarifa') tramoId!: number;
@@ -95,15 +97,46 @@ class FiltroCargas extends FiltroFechasDto {
   porRendir?: boolean;
 }
 
+/** Guías de una orden de carga con sus catálogos, en orden. */
+export const includeGuias = {
+  include: { especie: true, umEspecie: true, umTarifa: true },
+  orderBy: { linea: 'asc' },
+} satisfies Prisma.OrdenCarga$guiasArgs;
+
+export function aGuiaDto(
+  g: Prisma.GuiaFleteGetPayload<{ include: (typeof includeGuias)['include'] }>,
+): GuiaFleteDto {
+  return {
+    id: g.id,
+    linea: g.linea,
+    numeroGuia: g.numeroGuia,
+    fechaGuia: aIso(g.fechaGuia)!,
+    especieId: g.especieId,
+    especie: g.especie?.valor ?? null,
+    umEspecieId: g.umEspecieId,
+    umEspecie: g.umEspecie?.valor ?? null,
+    cantidadEspecie: g.cantidadEspecie,
+    numeroContenedor: g.numeroContenedor,
+    tramoId: g.tramoId,
+    tramoTexto: g.tramoTexto,
+    umTarifaId: g.umTarifaId,
+    umTarifa: g.umTarifa?.valor ?? null,
+    cantidadTarifa: g.cantidadTarifa,
+    valorUnitario: g.valorUnitario,
+    total: g.total,
+  };
+}
+
 const include = {
   ordenRetiro: { include: includeRetiro },
   tramo: true,
   packingCarga: true,
-  guias: {
-    include: { especie: true, umEspecie: true, umTarifa: true },
-    orderBy: { linea: 'asc' },
-  },
+  guias: includeGuias,
   rendiciones: {
+    where: { estado: 'EMITIDO' },
+    select: { id: true, numero: true },
+  },
+  avisosRecepcion: {
     where: { estado: 'EMITIDO' },
     select: { id: true, numero: true },
   },
@@ -131,26 +164,10 @@ function aDto(o: Fila): OrdenCargaDto {
     motivoAnulacion: o.motivoAnulacion,
     rendicionNumero: o.rendiciones[0]?.numero ?? null,
     rendicionId: o.rendiciones[0]?.id ?? null,
+    avisoNumero: o.avisosRecepcion[0]?.numero ?? null,
+    avisoId: o.avisosRecepcion[0]?.id ?? null,
     retiro: aResumenRetiro(o.ordenRetiro),
-    guias: o.guias.map((g) => ({
-      id: g.id,
-      linea: g.linea,
-      numeroGuia: g.numeroGuia,
-      fechaGuia: aIso(g.fechaGuia)!,
-      especieId: g.especieId,
-      especie: g.especie?.valor ?? null,
-      umEspecieId: g.umEspecieId,
-      umEspecie: g.umEspecie?.valor ?? null,
-      cantidadEspecie: g.cantidadEspecie,
-      numeroContenedor: g.numeroContenedor,
-      tramoId: g.tramoId,
-      tramoTexto: g.tramoTexto,
-      umTarifaId: g.umTarifaId,
-      umTarifa: g.umTarifa?.valor ?? null,
-      cantidadTarifa: g.cantidadTarifa,
-      valorUnitario: g.valorUnitario,
-      total: g.total,
-    })),
+    guias: o.guias.map(aGuiaDto),
   };
 }
 
@@ -169,7 +186,7 @@ export class OrdenesCargaService {
       where: {
         fechaCarga: rangoFechas(f.desde, f.hasta),
         ...(f.porRendir
-          ? { estado: 'ABIERTA', hojaRuta: { not: null } }
+          ? { estado: 'ABIERTA', guias: { some: {} } }
           : f.estado
             ? { estado: f.estado }
             : {}),
@@ -194,9 +211,10 @@ export class OrdenesCargaService {
   private async preparar(
     tx: Tx,
     dto: OrdenCargaDtoIn,
-    clienteId: number,
+    retiro: { clienteId: number; numeroContenedor: string | null },
     antes?: OrdenCarga,
   ) {
+    const clienteId = retiro.clienteId;
     const rutaDelCliente = async (id: number, etiqueta: string) => {
       const r = await tx.rutaTarifa.findUnique({ where: { id } });
       if (!r || r.clienteId !== clienteId)
@@ -242,7 +260,7 @@ export class OrdenesCargaService {
         especieId: g.especieId ?? null,
         umEspecieId: g.umEspecieId ?? null,
         cantidadEspecie: g.cantidadEspecie ?? null,
-        numeroContenedor: g.numeroContenedor ?? null,
+        numeroContenedor: retiro.numeroContenedor,
         tramoId: ruta.id,
         tramoTexto: ruta.tramo,
         umTarifaId: g.umTarifaId ?? null,
@@ -274,11 +292,7 @@ export class OrdenesCargaService {
           `La orden de retiro N° ${retiro.numero} no admite orden de carga (${etiquetaEstado(retiro.estado).toLowerCase()}).`,
         );
       }
-      const { lineas, totalNeto } = await this.preparar(
-        tx,
-        dto,
-        retiro.clienteId,
-      );
+      const { lineas, totalNeto } = await this.preparar(tx, dto, retiro);
       const numero = await this.secuencias.siguiente(tx, 'ORDEN_CARGA');
       const o = await tx.ordenCarga.create({
         data: {
@@ -341,7 +355,7 @@ export class OrdenesCargaService {
       const { lineas, totalNeto } = await this.preparar(
         tx,
         dto,
-        antes.ordenRetiro.clienteId,
+        antes.ordenRetiro,
         antes,
       );
       await tx.guiaFlete.deleteMany({ where: { ordenCargaId: id } });
@@ -396,6 +410,7 @@ export class OrdenesCargaService {
           guias: true,
           ordenRetiro: true,
           rendiciones: { select: { numero: true, estado: true } },
+          avisosRecepcion: { select: { numero: true, estado: true } },
         },
       });
       if (!o) throw noEncontrado('La orden de carga');
@@ -403,6 +418,12 @@ export class OrdenesCargaService {
         const r = o.rendiciones[0];
         throw conflicto(
           `La orden de carga tiene la rendición N° ${r.numero}${r.estado === 'ANULADO' ? ' (anulada)' : ''}: elimínela primero.`,
+        );
+      }
+      if (o.avisosRecepcion.length) {
+        const a = o.avisosRecepcion[0];
+        throw conflicto(
+          `La orden de carga tiene el aviso de recepción N° ${a.numero}${a.estado === 'ANULADO' ? ' (anulado)' : ''}: elimínelo primero.`,
         );
       }
       if (o.estado !== 'ANULADA' && o.ordenRetiro.estado === 'CON_CARGA') {
@@ -437,6 +458,7 @@ export class OrdenesCargaService {
         where: { id },
         include: {
           rendiciones: { where: { estado: 'EMITIDO' } },
+          avisosRecepcion: { where: { estado: 'EMITIDO' } },
           ordenRetiro: true,
         },
       });
@@ -446,6 +468,10 @@ export class OrdenesCargaService {
       if (antes.rendiciones.length)
         throw conflicto(
           `Anule primero la rendición N° ${antes.rendiciones[0].numero}.`,
+        );
+      if (antes.avisosRecepcion.length)
+        throw conflicto(
+          `Anule primero el aviso de recepción N° ${antes.avisosRecepcion[0].numero}.`,
         );
       const o = await tx.ordenCarga.update({
         where: { id },

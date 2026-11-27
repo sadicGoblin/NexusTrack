@@ -21,11 +21,20 @@ export const includeRetiro = {
   destino: true,
   depositoRetiro: true,
   packingCarga: true,
+  plantasCarga: { include: { packing: true }, orderBy: { linea: 'asc' } },
   depositoEntrega: true,
   packingEntrega: true,
   puertoEmbarque: true,
   ordenesCarga: {
     where: { estado: { not: 'ANULADA' } },
+    select: { id: true, numero: true },
+  },
+  rendiciones: {
+    where: { estado: 'EMITIDO' },
+    select: { id: true, numero: true },
+  },
+  avisosRecepcion: {
+    where: { estado: 'EMITIDO' },
     select: { id: true, numero: true },
   },
   _count: {
@@ -53,6 +62,16 @@ export function tramoDeCarga(
   return distintos.length ? distintos.join(' / ') : null;
 }
 
+/** Nombres de las plantas de carga, en orden; una orden anterior a la lista usa su packing. */
+export function plantasDeCarga(o: FilaRetiro): string | null {
+  const nombres = o.plantasCarga.length
+    ? o.plantasCarga.map((p) => p.packing.nombre)
+    : o.packingCarga
+      ? [o.packingCarga.nombre]
+      : [];
+  return nombres.length ? nombres.join(' / ') : null;
+}
+
 export function aResumenRetiro(o: FilaRetiro): ResumenRetiroDto {
   return {
     id: o.id,
@@ -67,6 +86,7 @@ export function aResumenRetiro(o: FilaRetiro): ResumenRetiroDto {
     conductor: o.conductor.nombre,
     conductorId: o.conductorId,
     conductorRut: o.conductor.rut,
+    conductorTipo: o.conductor.tipo,
     empresa: o.empresa.razonSocial,
     camion: o.camion.patente,
     camionId: o.camionId,
@@ -79,10 +99,13 @@ export function aResumenRetiro(o: FilaRetiro): ResumenRetiroDto {
     depositoRetiro: o.depositoRetiro?.valor ?? null,
     depositoEntrega: o.depositoEntrega?.valor ?? null,
     packingEntrega: o.packingEntrega?.nombre ?? null,
-    packingCarga: o.packingCarga?.nombre ?? null,
+    packingCarga: plantasDeCarga(o),
     packingCargaId: o.packingCargaId,
     fechaCarga: aIso(o.fechaCarga),
     horaCarga: o.horaCarga,
+    booking: o.booking,
+    numeroContenedor: o.numeroContenedor,
+    numeroSello: o.numeroSello,
     tieneOrdenCarga: o.ordenesCarga.length > 0,
   };
 }
@@ -98,6 +121,7 @@ export function aOrdenRetiroDto(o: FilaRetiro): OrdenRetiroDto {
     conductorId: o.conductorId,
     conductor: o.conductor.nombre,
     conductorRut: o.conductor.rut,
+    conductorTipo: o.conductor.tipo,
     camionId: o.camionId,
     camion: o.camion.patente,
     remolqueId: o.remolqueId,
@@ -116,7 +140,12 @@ export function aOrdenRetiroDto(o: FilaRetiro): OrdenRetiroDto {
     depositoRetiroId: o.depositoRetiroId,
     depositoRetiro: o.depositoRetiro?.valor ?? null,
     packingCargaId: o.packingCargaId,
-    packingCarga: o.packingCarga?.nombre ?? null,
+    packingsCargaIds: o.plantasCarga.length
+      ? o.plantasCarga.map((p) => p.packingId)
+      : o.packingCargaId
+        ? [o.packingCargaId]
+        : [],
+    packingCarga: plantasDeCarga(o),
     fechaCarga: aIso(o.fechaCarga),
     horaCarga: o.horaCarga,
     depositoEntregaId: o.depositoEntregaId,
@@ -125,8 +154,10 @@ export function aOrdenRetiroDto(o: FilaRetiro): OrdenRetiroDto {
     packingEntrega: o.packingEntrega?.nombre ?? null,
     destinoFinal: o.destinoFinal,
     nave: o.nave,
-    mtb: o.mtb,
+    mtb: o.mtb === 'SI' || o.mtb === 'NO' ? o.mtb : null,
     booking: o.booking,
+    numeroContenedor: o.numeroContenedor,
+    numeroSello: o.numeroSello,
     puertoEmbarqueId: o.puertoEmbarqueId,
     puertoEmbarque: o.puertoEmbarque?.valor ?? null,
     fechaEmbarque: aIso(o.fechaEmbarque),
@@ -137,6 +168,10 @@ export function aOrdenRetiroDto(o: FilaRetiro): OrdenRetiroDto {
     motivoAnulacion: o.motivoAnulacion,
     ordenCargaNumero: o.ordenesCarga[0]?.numero ?? null,
     ordenCargaId: o.ordenesCarga[0]?.id ?? null,
+    rendicionNumero: o.rendiciones[0]?.numero ?? null,
+    rendicionId: o.rendiciones[0]?.id ?? null,
+    avisoNumero: o.avisosRecepcion[0]?.numero ?? null,
+    avisoId: o.avisosRecepcion[0]?.id ?? null,
     cantidadValesDinero: o._count.valesDinero,
     cantidadValesCombustible: o._count.valesCombustible,
     creadoEn: o.creadoEn.toISOString(),
@@ -206,6 +241,8 @@ export function seccionRetiro(
       { etiqueta: 'Empresa', valor: r.empresa, ancho: 2 },
       { etiqueta: 'Patente camión', valor: r.camion },
       { etiqueta: 'Patente remolque', valor: r.remolque },
+      { etiqueta: 'N° contenedor', valor: r.numeroContenedor },
+      { etiqueta: 'N° sello', valor: r.numeroSello },
     ],
   };
 }

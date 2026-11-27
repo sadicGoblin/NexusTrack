@@ -115,6 +115,27 @@ export function remolqueSegunTrazabilidad(
   return t === 'PLANTA PUERTO' || t.includes('THERMO') ? 'thermo' : 'chasis';
 }
 
+const normalizarTrazabilidad = (t: string | null | undefined): string =>
+  (t ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toUpperCase()
+    .replace(/[^A-Z]+/g, ' ')
+    .trim();
+
+/** Plantas de carga que admite una orden de retiro de interplanta. */
+export const MAX_PLANTAS_INTERPLANTA = 5;
+
+/** INTERPLANTA-CONTENEDOR e INTERPLANTA-THERMO: pueden cargar en más de una planta. */
+export function esInterplanta(trazabilidad: string | null | undefined): boolean {
+  return normalizarTrazabilidad(trazabilidad).split(' ').includes('INTERPLANTA');
+}
+
+/** Plantas de carga que admite una trazabilidad: una, salvo en interplanta. */
+export function maxPlantasCarga(trazabilidad: string | null | undefined): number {
+  return esInterplanta(trazabilidad) ? MAX_PLANTAS_INTERPLANTA : 1;
+}
+
 /** Códigos fijos de las categorías de empresa. */
 export const CodigoCategoriaEmpresa = {
   SOCIO: 'SOCIO',

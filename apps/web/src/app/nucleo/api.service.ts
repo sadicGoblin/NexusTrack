@@ -35,6 +35,16 @@ export class ApiService {
     return firstValueFrom(this.http.delete<void>(`${API_BASE}/${ruta}`));
   }
 
+  /** Sube un archivo (formulario multipart): fotos o PDF de documentos adjuntos. */
+  subir<T>(ruta: string, cuerpo: FormData): Promise<T> {
+    return firstValueFrom(this.http.put<T>(`${API_BASE}/${ruta}`, cuerpo));
+  }
+
+  /** Contenido de un archivo de la API, para mostrarlo sin descargarlo. */
+  blob(ruta: string): Promise<Blob> {
+    return firstValueFrom(this.http.get(`${API_BASE}/${ruta}`, { responseType: 'blob' }));
+  }
+
   /** Descarga un archivo generado por la API (PDF o Excel) con el nombre que propone el servidor. */
   async descargar(ruta: string): Promise<void> {
     const r = await firstValueFrom(

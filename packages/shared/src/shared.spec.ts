@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  apellidosNombres,
   calcularCombustible,
   calcularDvRut,
   calcularControlFlete,
   calcularRendicion,
   comisionFlete,
   esFechaIso,
+  esInterplanta,
   esRutValido,
   formatearCodigo,
   formatearFecha,
@@ -14,6 +16,7 @@ import {
   generarTramo,
   hoyIso,
   limpiarRut,
+  maxPlantasCarga,
   armarCuenta,
   rangoMes,
   remolqueSegunTrazabilidad,
@@ -86,6 +89,24 @@ describe('montos y cálculos', () => {
     expect(remolqueSegunTrazabilidad('DEPÓSITO-PLANTA-PUERTO')).toBe('chasis');
     expect(remolqueSegunTrazabilidad('INTERPLANTA CONTENEDOR')).toBe('chasis');
     expect(remolqueSegunTrazabilidad(null)).toBeNull();
+  });
+  it('ordena el nombre del conductor como apellidos y nombres', () => {
+    expect(apellidosNombres('FERNANDO ANTONIO CONTRERAS VALENZUELA')).toBe(
+      'CONTRERAS VALENZUELA FERNANDO ANTONIO',
+    );
+    expect(apellidosNombres('JUAN PÉREZ SOTO')).toBe('PÉREZ SOTO JUAN');
+    expect(apellidosNombres('  JUAN   PÉREZ ')).toBe('PÉREZ JUAN');
+    expect(apellidosNombres('MADONNA')).toBe('MADONNA');
+    expect(apellidosNombres(null)).toBe('');
+  });
+  it('solo las trazabilidades de interplanta admiten varias plantas de carga', () => {
+    expect(esInterplanta('INTERPLANTA-CONTENEDOR')).toBe(true);
+    expect(esInterplanta('Interplanta thermo')).toBe(true);
+    expect(esInterplanta('PLANTA-PUERTO')).toBe(false);
+    expect(esInterplanta('PORTEO')).toBe(false);
+    expect(esInterplanta(null)).toBe(false);
+    expect(maxPlantasCarga('INTERPLANTA-THERMO')).toBe(5);
+    expect(maxPlantasCarga('CONTENEDOR')).toBe(1);
   });
   it('pone guion a los códigos de packings y rutas', () => {
     expect(formatearCodigo('COX005')).toBe('COX-005');

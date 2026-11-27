@@ -58,7 +58,7 @@ export interface CalculosControlFlete {
 }
 
 export interface FilaControlFleteDto extends DatosControlFlete, CalculosControlFlete {
-  /** «C<id de la orden de carga>» o «E<id de la estadía>». */
+  /** «C<id de la orden de carga>», «R<id de la rendición sin orden de carga>» o «E<id de la estadía>». */
   id: string;
   /** Una estadía no tiene cliente ni valor de flete: solo costos. */
   tipo: TipoRendicion;

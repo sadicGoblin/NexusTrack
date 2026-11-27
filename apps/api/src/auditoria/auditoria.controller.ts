@@ -80,6 +80,14 @@ export class AuditoriaController {
         }),
         (x) => correlativo(x.numero),
       ),
+    AvisoRecepcion: async (ids) =>
+      mapa(
+        await this.prisma.avisoRecepcion.findMany({
+          where: { id: { in: ids } },
+          select: { id: true, numero: true },
+        }),
+        (x) => correlativo(x.numero),
+      ),
     Empresa: async (ids) =>
       mapa(
         await this.prisma.empresa.findMany({

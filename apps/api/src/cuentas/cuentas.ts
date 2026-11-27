@@ -34,14 +34,9 @@ const seleccion = {
     select: { id: true, numero: true, fechaEntrega: true, monto: true },
     orderBy: { numero: 'asc' },
   },
-  ordenesCarga: {
-    where: { estado: { not: 'ANULADA' } },
-    select: {
-      rendiciones: {
-        where: { estado: 'EMITIDO' },
-        select: { id: true, numero: true, fecha: true, totalGeneral: true },
-      },
-    },
+  rendiciones: {
+    where: { estado: 'EMITIDO' },
+    select: { id: true, numero: true, fecha: true, totalGeneral: true },
   },
 } satisfies Prisma.OrdenRetiroSelect;
 
@@ -85,14 +80,7 @@ export class CuentasService {
         ...(conductorId ? { conductorId } : {}),
         OR: [
           { valesDinero: { some: { estado: 'EMITIDO' } } },
-          {
-            ordenesCarga: {
-              some: {
-                estado: { not: 'ANULADA' },
-                rendiciones: { some: { estado: 'EMITIDO' } },
-              },
-            },
-          },
+          { rendiciones: { some: { estado: 'EMITIDO' } } },
         ],
       },
       select: seleccion,
@@ -138,7 +126,7 @@ export class CuentasService {
       },
     }));
     const deFletes = filas.map((o) => {
-      const rendiciones = o.ordenesCarga.flatMap((c) => c.rendiciones);
+      const rendiciones = o.rendiciones;
       const r = rendiciones[0];
       return {
         conductorId: o.conductorId,

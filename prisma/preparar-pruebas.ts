@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url';
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const TABLAS = [
+  'Adjunto',
+  'AvisoRecepcion',
   'RendicionGasto',
   'RendicionViatico',
   'Rendicion',

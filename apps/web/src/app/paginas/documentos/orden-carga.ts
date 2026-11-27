@@ -278,10 +278,8 @@ export class OrdenCarga {
       especieId: new FormControl<number | null>((v['especieId'] as number) ?? null),
       umEspecieId: new FormControl<number | null>((v['umEspecieId'] as number) ?? null),
       cantidadEspecie: new FormControl<number | null>((v['cantidadEspecie'] as number) ?? null),
-      numeroContenedor: new FormControl<string | null>(
-        (v['numeroContenedor'] as string) ?? null,
-        Validators.maxLength(30),
-      ),
+      // Se digita en la orden de retiro; aquí solo se muestra.
+      numeroContenedor: new FormControl<string | null>(this.resumen()?.numeroContenedor ?? null),
       tramoId: new FormControl<number | null>(
         (v['tramoId'] as number) ?? null,
         Validators.required,
@@ -298,7 +296,7 @@ export class OrdenCarga {
     });
   }
 
-  /** Agrega una guía copiando los datos de la anterior (mismo número de guía, contenedor y especie). */
+  /** Agrega una guía copiando los datos de la anterior (mismo número de guía y especie). */
   agregarGuia(): void {
     const guias = this.guias();
     if (!guias) return;
@@ -310,7 +308,6 @@ export class OrdenCarga {
       especieId: anterior?.especieId,
       umEspecieId: anterior?.umEspecieId,
       cantidadEspecie: anterior?.cantidadEspecie,
-      numeroContenedor: anterior?.numeroContenedor,
     });
     guias.push(nueva);
     if (tramoCabecera && !anterior) this.elegirTramo(nueva, tramoCabecera);

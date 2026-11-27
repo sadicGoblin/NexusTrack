@@ -22,6 +22,7 @@ export class Moviles {
     conjuntos: ['catalogos', 'empresas'],
     invalidar: 'moviles',
     porDefecto: () => ({ activo: true }),
+    adjuntos: { entidad: 'Movil', titulo: 'Fotos de los documentos del móvil' },
     columnas: [
       { campo: 'patente', titulo: 'Patente', ancho: '7rem' },
       { campo: 'tipo', titulo: 'Tipo', filtro: 'lista' },

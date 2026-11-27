@@ -68,8 +68,8 @@ enum EstadoDocumento {
   ANULADO
 }
 
-/// Rendición de un flete (con orden de carga) o de una estadía (gastos del conductor mientras
-/// espera en un lugar, sin orden de carga). Comparten correlativo.
+/// Rendición de un flete (de una orden de retiro, con o sin orden de carga) o de una estadía
+/// (gastos del conductor mientras espera en un lugar, sin orden de retiro). Comparten correlativo.
 enum TipoRendicion {
   FLETE
   ESTADIA
@@ -84,6 +84,7 @@ enum TipoSecuencia {
   RENDICION
   PACKING
   RUTA_TARIFA
+  AVISO_RECEPCION
 }
 
 // ───────────────────────────── Acceso y sistema ─────────────────────────────
@@ -130,6 +131,26 @@ model Parametro {
   valor         String
   descripcion   String
   actualizadoEn DateTime @updatedAt
+}
+
+/// Foto o PDF de un documento de un conductor (carnet, licencia) o de un móvil (padrón, permiso de
+/// circulación, revisión técnica, certificado de emisiones, SOAP): ver DOCUMENTOS_ADJUNTOS. Uno
+/// por tipo; subir otro lo reemplaza. El contenido va en la base para que entre en el respaldo.
+/// Sin llave foránea (sirve a dos tablas): al eliminar el registro se borran sus adjuntos.
+model Adjunto {
+  id          Int      @id @default(autoincrement())
+  /// «Conductor» o «Movil».
+  entidad     String
+  entidadId   Int
+  tipo        String
+  nombre      String
+  mime        String
+  tamano      Int
+  contenido   Bytes
+  creadoEn    DateTime @default(now())
+  creadoPorId Int?
+
+  @@unique([entidad, entidadId, tipo])
 }
 
 // ───────────────────────────── Catálogos ─────────────────────────────
@@ -233,9 +254,10 @@ model Packing {
   creadoPorId      Int?
   actualizadoPorId Int?
 
-  retirosCarga   OrdenRetiro[] @relation("RetiroPackingCarga")
-  retirosEntrega OrdenRetiro[] @relation("RetiroPackingEntrega")
-  cargas         OrdenCarga[]  @relation("CargaPacking")
+  retirosCarga   OrdenRetiro[]       @relation("RetiroPackingCarga")
+  retirosEntrega OrdenRetiro[]       @relation("RetiroPackingEntrega")
+  cargas         OrdenCarga[]        @relation("CargaPacking")
+  plantasRetiro  OrdenRetiroPlanta[]
 }
 
 model Movil {
@@ -384,6 +406,7 @@ model OrdenRetiro {
   destino           CatalogoItem      @relation("RetiroDestino", fields: [destinoId], references: [id])
   depositoRetiroId  Int?
   depositoRetiro    CatalogoItem?     @relation("RetiroDepositoRetiro", fields: [depositoRetiroId], references: [id])
+  /// Primera planta de carga. La lista completa está en `plantasCarga` (interplanta: hasta 5).
   packingCargaId    Int?
   packingCarga      Packing?          @relation("RetiroPackingCarga", fields: [packingCargaId], references: [id])
   fechaCarga        DateTime?         @db.Date
@@ -395,8 +418,12 @@ model OrdenRetiro {
   /// Segundo "Destino" de la planilla: texto libre (terminal, consignatario, etc.).
   destinoFinal      String?
   nave              String?
+  /// «SI» o «NO».
   mtb               String?
   booking           String?
+  /// Se digita aquí y las guías de la orden de carga lo copian.
+  numeroContenedor  String?
+  numeroSello       String?
   puertoEmbarqueId  Int?
   puertoEmbarque    CatalogoItem?     @relation("RetiroPuerto", fields: [puertoEmbarqueId], references: [id])
   fechaEmbarque     DateTime?         @db.Date
@@ -414,9 +441,26 @@ model OrdenRetiro {
   valesDinero      ValeDinero[]
   ordenesCarga     OrdenCarga[]
   valesCombustible ValeCombustible[]
+  plantasCarga     OrdenRetiroPlanta[]
+  rendiciones      Rendicion[]
+  avisosRecepcion  AvisoRecepcion[]
 
   @@index([fecha])
   @@index([estado])
+}
+
+/// Plantas (packings) de carga de una orden de retiro, en el orden en que se recorren. Una sola,
+/// salvo en las trazabilidades de interplanta, que admiten hasta 5.
+model OrdenRetiroPlanta {
+  id            Int         @id @default(autoincrement())
+  ordenRetiroId Int
+  ordenRetiro   OrdenRetiro @relation(fields: [ordenRetiroId], references: [id], onDelete: Cascade)
+  linea         Int
+  packingId     Int
+  packing       Packing     @relation(fields: [packingId], references: [id])
+
+  @@unique([ordenRetiroId, packingId])
+  @@index([ordenRetiroId, linea])
 }
 
 /// Anticipo de un flete (orden de retiro) o de una estadía: siempre uno de los dos.
@@ -464,8 +508,9 @@ model OrdenCarga {
   /// Copias de la orden de retiro al momento de emitir.
   patenteCamion    String
   patenteRemolque  String?
-  /// N° de hoja de ruta: posición por fecha de carga entre fletes con guías y estadías
-  /// (función renumerar_hojas_ruta). Cambia si se ingresa uno con fecha anterior.
+  /// N° de hoja de ruta: posición por fecha entre los fletes y estadías de conductores de la casa
+  /// (función renumerar_hojas_ruta). Cambia si se ingresa uno con fecha anterior. Nulo si el
+  /// conductor es un tercero o la orden no tiene guías.
   hojaRuta         Int?
   guiasConfirmadas DateTime?
   totalNeto        Int              @default(0)
@@ -477,8 +522,9 @@ model OrdenCarga {
   creadoPorId      Int?
   actualizadoPorId Int?
 
-  guias       GuiaFlete[]
-  rendiciones Rendicion[]
+  guias           GuiaFlete[]
+  rendiciones     Rendicion[]
+  avisosRecepcion AvisoRecepcion[]
 
   @@index([fechaCarga])
   @@index([ordenRetiroId])
@@ -528,6 +574,8 @@ model ValeCombustible {
   camion                 Movil           @relation("CombustibleCamion", fields: [camionId], references: [id])
   remolqueId             Int?
   remolque               Movil?          @relation("CombustibleRemolque", fields: [remolqueId], references: [id])
+  /// Odómetro del camión al momento de cargar combustible, en km.
+  kilometraje            Int?
   numeralInicialCamion   Float?
   numeralFinalCamion     Float?
   numeralInicialRemolque Float?
@@ -554,7 +602,10 @@ model Rendicion {
   id               Int             @id @default(autoincrement())
   numero           Int             @unique
   tipo             TipoRendicion   @default(FLETE)
-  /// Solo fletes. La estadía no tiene orden de carga ni de retiro.
+  /// Solo fletes: la orden de retiro que se rinde. La estadía no tiene orden de retiro ni de carga.
+  ordenRetiroId    Int?
+  ordenRetiro      OrdenRetiro?    @relation(fields: [ordenRetiroId], references: [id], onDelete: Restrict)
+  /// Solo fletes cuya orden de retiro tenía orden de carga al rendir.
   ordenCargaId     Int?
   ordenCarga       OrdenCarga?     @relation(fields: [ordenCargaId], references: [id], onDelete: Restrict)
   /// Solo estadías: conductor, equipo y lugar de la estadía (destino; el origen es «ESTADÍA»).
@@ -566,7 +617,8 @@ model Rendicion {
   remolque         Movil?          @relation("EstadiaRemolque", fields: [remolqueId], references: [id], onDelete: Restrict)
   destinoId        Int?
   destino          CatalogoItem?   @relation("RendicionDestino", fields: [destinoId], references: [id], onDelete: Restrict)
-  /// N° de hoja de ruta de la estadía, por su fecha de inicio (los fletes lo llevan en la orden de carga).
+  /// N° de hoja de ruta de la estadía (por su fecha de inicio) o del flete rendido sin orden de
+  /// carga (por su fecha de salida). Los fletes con orden de carga lo llevan en ella.
   hojaRuta         Int?
   fecha            DateTime        @db.Date
   fechaSalida      DateTime?       @db.Date
@@ -608,6 +660,7 @@ model Rendicion {
 
   @@index([fecha])
   @@index([ordenCargaId])
+  @@index([ordenRetiroId])
   @@index([tipo, fechaSalida])
   @@index([conductorId])
 }
@@ -638,6 +691,36 @@ model RendicionGasto {
   itemGastoId     Int?
   itemGasto       CatalogoItem? @relation("GastoItem", fields: [itemGastoId], references: [id])
   observaciones   String?
+}
+
+/// Aviso de recepción de guías: lo entrega el fletero (conductor tercero) al terminar el flete, en
+/// lugar de la rendición de los conductores de la casa. No lleva gastos: el flete se valoriza con
+/// las guías de la orden de carga. Cierra la orden de retiro igual que una rendición.
+model AvisoRecepcion {
+  id               Int             @id @default(autoincrement())
+  numero           Int             @unique
+  ordenRetiroId    Int
+  ordenRetiro      OrdenRetiro     @relation(fields: [ordenRetiroId], references: [id], onDelete: Restrict)
+  /// Orden de carga vigente al emitir: sus guías son las que se recepcionan.
+  ordenCargaId     Int?
+  ordenCarga       OrdenCarga?     @relation(fields: [ordenCargaId], references: [id], onDelete: Restrict)
+  fecha            DateTime        @db.Date
+  /// «Retirado en» del formulario; por defecto, el depósito de retiro.
+  retiradoEn       String?
+  conEstadia       Boolean         @default(false)
+  productos        String?
+  observaciones    String?
+  estado           EstadoDocumento @default(EMITIDO)
+  motivoAnulacion  String?
+  anuladoEn        DateTime?
+  creadoEn         DateTime        @default(now())
+  actualizadoEn    DateTime        @updatedAt
+  creadoPorId      Int?
+  actualizadoPorId Int?
+
+  @@index([fecha])
+  @@index([ordenRetiroId])
+  @@index([ordenCargaId])
 }
 
 // ───────────────────────────── GPS ─────────────────────────────

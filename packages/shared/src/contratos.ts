@@ -14,6 +14,7 @@ import type {
 
 type Fecha = string;
 type Nullable<T> = T | null;
+export type SiNo = 'SI' | 'NO';
 
 // ───────────────────────────── Acceso ─────────────────────────────
 
@@ -352,15 +353,20 @@ export interface OrdenRetiroInput {
   origenId: number;
   destinoId: number;
   depositoRetiroId?: Nullable<number>;
+  /** Primera planta de carga; si viene `packingsCargaIds`, manda esa lista. */
   packingCargaId?: Nullable<number>;
+  /** Plantas de carga en orden. Más de una solo en interplanta (ver MAX_PLANTAS_INTERPLANTA). */
+  packingsCargaIds?: Nullable<number[]>;
   fechaCarga?: Nullable<Fecha>;
   horaCarga?: Nullable<string>;
   depositoEntregaId?: Nullable<number>;
   packingEntregaId?: Nullable<number>;
   destinoFinal?: Nullable<string>;
   nave?: Nullable<string>;
-  mtb?: Nullable<string>;
+  mtb?: Nullable<SiNo>;
   booking?: Nullable<string>;
+  numeroContenedor?: Nullable<string>;
+  numeroSello?: Nullable<string>;
   puertoEmbarqueId?: Nullable<number>;
   fechaEmbarque?: Nullable<Fecha>;
   horaEmbarque?: Nullable<string>;
@@ -370,12 +376,15 @@ export interface OrdenRetiroInput {
 }
 
 export interface OrdenRetiroDto extends Required<OrdenRetiroInput> {
+  packingsCargaIds: number[];
   id: number;
   numero: number;
   estado: EstadoOrdenRetiro;
   trazabilidad: string;
   conductor: string;
   conductorRut: string;
+  /** Trabajador (de la casa): rinde gastos. Tercero (fletero): entrega aviso de recepción. */
+  conductorTipo: TipoConductor;
   camion: string;
   remolque: Nullable<string>;
   tipoRemolque: Nullable<string>;
@@ -386,6 +395,7 @@ export interface OrdenRetiroDto extends Required<OrdenRetiroInput> {
   origen: string;
   destino: string;
   depositoRetiro: Nullable<string>;
+  /** Nombres de las plantas de carga; si son varias, separados por « / ». */
   packingCarga: Nullable<string>;
   depositoEntrega: Nullable<string>;
   packingEntrega: Nullable<string>;
@@ -394,6 +404,12 @@ export interface OrdenRetiroDto extends Required<OrdenRetiroInput> {
   /** Número de la orden de carga vigente, si existe. */
   ordenCargaNumero: Nullable<number>;
   ordenCargaId: Nullable<number>;
+  /** Rendición emitida del flete, si existe. */
+  rendicionNumero: Nullable<number>;
+  rendicionId: Nullable<number>;
+  /** Aviso de recepción de guías emitido (fletes de fleteros), si existe. */
+  avisoNumero: Nullable<number>;
+  avisoId: Nullable<number>;
   cantidadValesDinero: number;
   cantidadValesCombustible: number;
   creadoEn: string;
@@ -452,6 +468,7 @@ export interface ResumenRetiroDto {
   conductor: string;
   conductorId: number;
   conductorRut: string;
+  conductorTipo: TipoConductor;
   empresa: string;
   camion: string;
   camionId: number;
@@ -464,10 +481,14 @@ export interface ResumenRetiroDto {
   depositoRetiro: Nullable<string>;
   depositoEntrega: Nullable<string>;
   packingEntrega: Nullable<string>;
+  /** Nombres de las plantas de carga; si son varias, separados por « / ». */
   packingCarga: Nullable<string>;
   packingCargaId: Nullable<number>;
   fechaCarga: Nullable<Fecha>;
   horaCarga: Nullable<string>;
+  booking: Nullable<string>;
+  numeroContenedor: Nullable<string>;
+  numeroSello: Nullable<string>;
   tieneOrdenCarga: boolean;
 }
 
@@ -477,6 +498,7 @@ export interface GuiaFleteInput {
   especieId?: Nullable<number>;
   umEspecieId?: Nullable<number>;
   cantidadEspecie?: Nullable<number>;
+  /** Solo salida: se copia de la orden de retiro, donde se digita. */
   numeroContenedor?: Nullable<string>;
   tramoId: number;
   umTarifaId?: Nullable<number>;
@@ -528,6 +550,39 @@ export interface OrdenCargaDto {
   retiro: ResumenRetiroDto;
   rendicionNumero: Nullable<number>;
   rendicionId: Nullable<number>;
+  /** Aviso de recepción de guías emitido (fletes de fleteros), si existe. */
+  avisoNumero: Nullable<number>;
+  avisoId: Nullable<number>;
+}
+
+/**
+ * Aviso de recepción de guías: lo entrega el fletero (conductor tercero) al terminar el flete, en
+ * lugar de una rendición. No lleva gastos; valoriza el flete con las guías de la orden de carga.
+ */
+export interface AvisoRecepcionInput {
+  ordenRetiroId: number;
+  fecha: Fecha;
+  /** Por defecto, el depósito de retiro de la orden. */
+  retiradoEn?: Nullable<string>;
+  conEstadia?: boolean;
+  productos?: Nullable<string>;
+  observaciones?: Nullable<string>;
+}
+
+export interface AvisoRecepcionDto extends Required<AvisoRecepcionInput> {
+  id: number;
+  numero: number;
+  estado: EstadoDocumento;
+  motivoAnulacion: Nullable<string>;
+  /** Orden de carga vigente al emitir; nula si el flete no tenía. */
+  ordenCargaId: Nullable<number>;
+  ordenCargaNumero: Nullable<number>;
+  tramo: Nullable<string>;
+  fechaCarga: Nullable<Fecha>;
+  /** Valor del flete: total neto de las guías. */
+  totalNeto: number;
+  guias: GuiaFleteDto[];
+  retiro: ResumenRetiroDto;
 }
 
 export interface ValeCombustibleInput {
@@ -539,6 +594,8 @@ export interface ValeCombustibleInput {
   tipoDocumentoId?: Nullable<number>;
   camionId: number;
   remolqueId?: Nullable<number>;
+  /** Odómetro del camión al cargar, en km. */
+  kilometraje?: Nullable<number>;
   numeralInicialCamion?: Nullable<number>;
   numeralFinalCamion?: Nullable<number>;
   numeralInicialRemolque?: Nullable<number>;
@@ -584,7 +641,9 @@ export interface GastoInput {
 export interface RendicionInput {
   /** FLETE por defecto. */
   tipo?: TipoRendicion;
-  /** Solo fletes. */
+  /** Solo fletes: la orden de retiro que se rinde, tenga o no orden de carga. */
+  ordenRetiroId?: Nullable<number>;
+  /** Compatibilidad: sin `ordenRetiroId`, se rinde la orden de retiro de esta orden de carga. */
   ordenCargaId?: Nullable<number>;
   /** Solo estadías: conductor, equipo y lugar de la estadía (fecha de salida = inicio). */
   conductorId?: Nullable<number>;
@@ -619,7 +678,10 @@ export interface RendicionDto {
   tipo: TipoRendicion;
   estado: EstadoDocumento;
   hojaRuta: Nullable<number>;
-  /** Datos de la orden de carga: nulos en una estadía. */
+  /** Orden de retiro que se rinde: nula en una estadía. */
+  ordenRetiroId: Nullable<number>;
+  ordenRetiroNumero: Nullable<number>;
+  /** Datos de la orden de carga: nulos en una estadía y en un flete rendido sin orden de carga. */
   ordenCargaId: Nullable<number>;
   ordenCargaNumero: Nullable<number>;
   tramo: Nullable<string>;
@@ -676,19 +738,28 @@ export interface RendicionDto {
 
 // ───────────────────────────── Hojas de ruta ─────────────────────────────
 
-/** Una hoja de ruta: la de un flete (orden de carga con guías) o la de una estadía. */
+/**
+ * Una hoja de ruta, solo de conductores de la casa: la de un flete (orden de carga con guías, o
+ * rendición de un flete sin orden de carga) o la de una estadía.
+ */
 export interface HojaRutaDto {
-  /** «C<id de la orden de carga>» o «E<id de la estadía>»: el N° cambia, el documento no. */
+  /**
+   * «C<id de la orden de carga>», «R<id de la rendición del flete sin orden de carga>» o
+   * «E<id de la estadía>»: el N° cambia, el documento no.
+   */
   id: string;
   numero: number;
   tipo: TipoRendicion;
-  /** Fecha de carga o de inicio de la estadía. */
+  /** Fecha que ordena la numeración: de carga, de salida del flete o de inicio de la estadía. */
   fecha: Fecha;
+  /** Fecha de llegada anotada por el conductor en la rendición; nula si aún no se rinde. */
+  fechaLlegada: Nullable<Fecha>;
   hora: Nullable<string>;
   /** Abierta mientras el flete no se rinde; la estadía es su propia rendición. */
   estado: EstadoOrdenCarga;
   origen: string;
   destino: string;
+  /** Apellidos y nombres, en ese orden (ver apellidosNombres). */
   conductor: string;
   patenteCamion: string;
   patenteRemolque: Nullable<string>;

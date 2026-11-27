@@ -56,6 +56,7 @@ import { PrismaService, type Tx } from '../prisma/prisma.service.js';
 import { aArchivo, ExportacionService } from '../exportacion/exportacion.js';
 import type { Prisma, Rendicion } from '../generated/prisma/client.js';
 import type { DocumentoImprimible } from '../exportacion/tipos.js';
+import { cerrarFlete, fleteParaCerrar, reabrirFlete } from './cierre-flete.js';
 import {
   renumerarHojasRuta,
   reservarHojasRuta,
@@ -90,6 +91,7 @@ class GastoDtoIn implements GastoInput {
 class RendicionDtoIn implements RendicionInput {
   @Opcion('Tipo de rendición', Object.values(TipoRendicion), { opcional: true })
   tipo?: TipoRendicion;
+  @Id('Orden de retiro', { opcional: true }) ordenRetiroId?: number | null;
   @Id('Orden de carga', { opcional: true }) ordenCargaId?: number | null;
   @Id('Conductor', { opcional: true }) conductorId?: number | null;
   @Id('Patente camión', { opcional: true }) camionId?: number | null;
@@ -145,12 +147,12 @@ const include = {
   camion: true,
   remolque: { include: { tipo: true } },
   destino: true,
+  ordenRetiro: { include: includeRetiro },
   ordenCarga: {
     include: {
       tramo: true,
       guias: { select: { tramoTexto: true }, orderBy: { linea: 'asc' } },
       packingCarga: true,
-      ordenRetiro: { include: includeRetiro },
     },
   },
   viaticos: { orderBy: { linea: 'asc' } },
@@ -163,7 +165,7 @@ type Fila = Prisma.RendicionGetPayload<{ include: typeof include }>;
 
 function aDto(r: Fila): RendicionDto {
   const oc = r.ordenCarga;
-  const retiro = oc ? aResumenRetiro(oc.ordenRetiro) : null;
+  const retiro = r.ordenRetiro ? aResumenRetiro(r.ordenRetiro) : null;
   // Un flete toma conductor y equipo de su orden de retiro; una estadía los tiene propios.
   const conductor = retiro
     ? {
@@ -194,15 +196,26 @@ function aDto(r: Fila): RendicionDto {
     tipo: r.tipo,
     estado: r.estado,
     hojaRuta: oc ? oc.hojaRuta : r.hojaRuta,
+    ordenRetiroId: r.ordenRetiroId,
+    ordenRetiroNumero: retiro?.numero ?? null,
     ordenCargaId: r.ordenCargaId,
     ordenCargaNumero: oc?.numero ?? null,
     tramo: oc ? tramoDeCarga(oc.tramo?.tramo, oc.guias) : null,
-    fechaCarga: aIso(oc?.fechaCarga),
-    horaCarga: oc?.horaCarga ?? null,
-    packingCarga: oc?.packingCarga?.nombre ?? null,
+    // Sin orden de carga, la carga programada en la orden de retiro.
+    fechaCarga: oc ? aIso(oc.fechaCarga) : (retiro?.fechaCarga ?? null),
+    horaCarga: oc ? oc.horaCarga : (retiro?.horaCarga ?? null),
+    packingCarga: oc?.packingCarga?.nombre ?? retiro?.packingCarga ?? null,
     ...conductor,
-    patenteCamion: oc ? oc.patenteCamion : r.camion!.patente,
-    patenteRemolque: oc ? oc.patenteRemolque : (r.remolque?.patente ?? null),
+    patenteCamion: oc
+      ? oc.patenteCamion
+      : retiro
+        ? retiro.camion
+        : r.camion!.patente,
+    patenteRemolque: oc
+      ? oc.patenteRemolque
+      : retiro
+        ? retiro.remolque
+        : (r.remolque?.patente ?? null),
     destinoId: r.destinoId,
     fecha: aIso(r.fecha)!,
     fechaSalida: aIso(r.fechaSalida),
@@ -417,28 +430,32 @@ export class RendicionesService {
   async crear(dto: RendicionDtoIn, u: UsuarioSesion): Promise<RendicionDto> {
     if (dto.tipo === 'ESTADIA') return this.crearEstadia(dto, u);
     return this.prisma.$transaction(async (tx) => {
-      if (!dto.ordenCargaId)
-        throw invalido('Seleccione la orden de carga que se rinde.');
-      const carga = await tx.ordenCarga.findUnique({
-        where: { id: dto.ordenCargaId },
-      });
-      if (!carga) throw invalido('La orden de carga seleccionada no existe.');
-      if (carga.estado !== 'ABIERTA') {
-        throw conflicto(
-          `La orden de carga N° ${carga.numero} no admite rendición (${etiquetaEstado(carga.estado).toLowerCase()}).`,
-        );
+      await reservarHojasRuta(tx);
+      // Se rinde la orden de retiro; con solo la orden de carga, la de retiro es la suya.
+      let retiroId = dto.ordenRetiroId ?? null;
+      if (!retiroId && dto.ordenCargaId) {
+        const c = await tx.ordenCarga.findUnique({
+          where: { id: dto.ordenCargaId },
+          select: { ordenRetiroId: true },
+        });
+        if (!c) throw invalido('La orden de carga seleccionada no existe.');
+        retiroId = c.ordenRetiroId;
       }
-      if (!carga.hojaRuta)
-        throw conflicto(
-          `Registre las guías de la orden de carga N° ${carga.numero} antes de rendir.`,
-        );
+      if (!retiroId)
+        throw invalido('Seleccione la orden de retiro que se rinde.');
+      const { retiro, carga } = await fleteParaCerrar(
+        tx,
+        retiroId,
+        'TRABAJADOR',
+      );
       const { datos, viaticos, gastos } = await this.preparar(tx, dto);
       const numero = await this.secuencias.siguiente(tx, 'RENDICION');
       const r = await tx.rendicion.create({
         data: {
           ...datos,
           numero,
-          ordenCargaId: carga.id,
+          ordenRetiroId: retiro.id,
+          ordenCargaId: carga?.id ?? null,
           viaticos: { createMany: { data: viaticos } },
           gastos: { createMany: { data: gastos } },
           creadoPorId: u.id,
@@ -446,14 +463,7 @@ export class RendicionesService {
         },
         include,
       });
-      await tx.ordenCarga.update({
-        where: { id: carga.id },
-        data: { estado: 'RENDIDA', actualizadoPorId: u.id },
-      });
-      await tx.ordenRetiro.update({
-        where: { id: carga.ordenRetiroId },
-        data: { estado: 'CERRADA', actualizadoPorId: u.id },
-      });
+      await cerrarFlete(tx, retiro.id, carga?.id ?? null, u.id);
       await this.auditoria.registrar(tx, {
         entidad: 'Rendicion',
         entidadId: r.id,
@@ -465,19 +475,21 @@ export class RendicionesService {
           gastos: gastos.length,
         },
       });
+      // Sin orden de carga, la hoja de ruta del flete es la de su rendición.
+      await renumerarHojasRuta(tx);
       return this.obtenerTx(tx, r.id);
     });
   }
 
-  /** Estadía: rendición sin orden de carga, con su propio N° de hoja de ruta. */
+  /** Estadía: rendición sin orden de retiro, con su propio N° de hoja de ruta. */
   private async crearEstadia(
     dto: RendicionDtoIn,
     u: UsuarioSesion,
   ): Promise<RendicionDto> {
     return this.prisma.$transaction(async (tx) => {
       await reservarHojasRuta(tx);
-      if (dto.ordenCargaId)
-        throw invalido('Una estadía no lleva orden de carga.');
+      if (dto.ordenCargaId || dto.ordenRetiroId)
+        throw invalido('Una estadía no lleva orden de retiro ni de carga.');
       const estadia = await this.prepararEstadia(tx, dto);
       const { datos, viaticos, gastos } = await this.preparar(tx, dto);
       const numero = await this.secuencias.siguiente(tx, 'RENDICION');
@@ -525,14 +537,18 @@ export class RendicionesService {
       const antes = await tx.rendicion.findUnique({ where: { id } });
       if (!antes) throw noEncontrado('La rendición');
       const esEstadia = antes.tipo === 'ESTADIA';
-      if (esEstadia) await reservarHojasRuta(tx);
+      await reservarHojasRuta(tx);
       if (antes.estado === 'ANULADO')
         throw conflicto('La rendición está anulada y no se puede modificar.');
       if ((dto.tipo ?? 'FLETE') !== antes.tipo)
         throw invalido('No se puede cambiar el tipo de una rendición.');
-      if (!esEstadia && dto.ordenCargaId !== antes.ordenCargaId)
+      if (
+        !esEstadia &&
+        ((dto.ordenRetiroId && dto.ordenRetiroId !== antes.ordenRetiroId) ||
+          (dto.ordenCargaId && dto.ordenCargaId !== antes.ordenCargaId))
+      )
         throw invalido(
-          'No se puede cambiar la orden de carga de una rendición.',
+          'No se puede cambiar la orden de retiro de una rendición.',
         );
       const estadia = esEstadia
         ? await this.prepararEstadia(tx, dto, antes)
@@ -558,8 +574,8 @@ export class RendicionesService {
         usuarioId: u.id,
         cambios: this.auditoria.diferencias(antes, r),
       });
-      // La fecha de inicio de una estadía ordena su hoja de ruta.
-      if (esEstadia) await renumerarHojasRuta(tx);
+      // La fecha de inicio (o de salida) ordena la hoja de ruta de la estadía o del flete.
+      await renumerarHojasRuta(tx);
       return this.obtenerTx(tx, id);
     });
   }
@@ -590,16 +606,7 @@ export class RendicionesService {
           `La estadía tiene el vale de dinero N° ${v.numero}${v.estado === 'ANULADO' ? ' (anulado)' : ''}: elimínelo primero.`,
         );
       }
-      if (r.estado === 'EMITIDO' && r.ordenCarga) {
-        await tx.ordenCarga.update({
-          where: { id: r.ordenCarga.id },
-          data: { estado: 'ABIERTA', actualizadoPorId: u.id },
-        });
-        await tx.ordenRetiro.update({
-          where: { id: r.ordenCarga.ordenRetiroId },
-          data: { estado: 'CON_CARGA', actualizadoPorId: u.id },
-        });
-      }
+      if (r.estado === 'EMITIDO') await reabrirFlete(tx, r, u.id);
       await tx.rendicion.delete({ where: { id } });
       await this.auditoria.registrar(tx, {
         entidad: 'Rendicion',
@@ -649,16 +656,7 @@ export class RendicionesService {
           actualizadoPorId: u.id,
         },
       });
-      if (antes.ordenCarga) {
-        await tx.ordenCarga.update({
-          where: { id: antes.ordenCarga.id },
-          data: { estado: 'ABIERTA', actualizadoPorId: u.id },
-        });
-        await tx.ordenRetiro.update({
-          where: { id: antes.ordenCarga.ordenRetiroId },
-          data: { estado: 'CON_CARGA', actualizadoPorId: u.id },
-        });
-      }
+      await reabrirFlete(tx, antes, u.id);
       await this.auditoria.registrar(tx, {
         entidad: 'Rendicion',
         entidadId: id,
@@ -688,7 +686,9 @@ export class RendicionesService {
           ...(r.retiro
             ? [
                 {
-                  titulo: `Orden de carga N° ${String(r.ordenCargaNumero).padStart(6, '0')}`,
+                  titulo: r.ordenCargaNumero
+                    ? `Orden de carga N° ${String(r.ordenCargaNumero).padStart(6, '0')}`
+                    : 'Carga (sin orden de carga)',
                   campos: [
                     { etiqueta: 'Tramo', valor: r.tramo, ancho: 2 as const },
                     {

@@ -1,12 +1,12 @@
-@if (creando() && !carga() && !esEstadia()) {
+@if (creando() && !carga() && !retiro() && !esEstadia()) {
   <nt-barra-documento titulo="Nueva rendición" volver="/operacion/rendiciones" />
   <nt-selector-padre
-    titulo="Órdenes de carga por rendir"
-    instrucciones="Seleccione la orden de carga a rendir. Aparecen las órdenes abiertas que ya tienen guías registradas."
+    titulo="Órdenes de retiro por rendir"
+    instrucciones="Seleccione la orden de retiro a rendir. Aparecen las órdenes activas de conductores de la casa que aún no tienen rendición; si tienen orden de carga, debe tener sus guías registradas."
     [filas]="candidatos()"
-    [columnas]="columnasCargas"
+    [columnas]="columnasRetiros"
     [cargando]="cargandoCandidatos()"
-    (elegir)="elegirCarga($event)"
+    (elegir)="elegirRetiro($event)"
   />
 } @else {
   <nt-barra-documento
@@ -90,6 +90,47 @@
         }
       </div>
     </section>
+  }
+
+  @if (!cabecera() && !esEstadia()) {
+    @if (resumen(); as r) {
+      <section class="nt-tarjeta">
+        <div class="nt-tarjeta-titulo">
+          <h2>Flete sin orden de carga</h2>
+          @if (hojaRuta()) {
+            <a class="hoja" [routerLink]="['/operacion/hojas-ruta', idHojaRuta()]"
+              >Hoja de ruta N° {{ hojaRuta() | correlativo }}</a
+            >
+          }
+        </div>
+        <div class="nt-grilla">
+          <nt-dato
+            etiqueta="Carga programada"
+            [valor]="(r.fechaCarga | fecha) + (r.horaCarga ? ' ' + r.horaCarga : '')"
+          />
+          <nt-dato etiqueta="Packing de carga" [valor]="r.packingCarga" />
+          <nt-dato etiqueta="Patente camión" [valor]="r.camion" />
+          <nt-dato etiqueta="Patente remolque" [valor]="r.remolque" />
+          <nt-dato etiqueta="Tipo remolque" [valor]="r.tipoRemolque" />
+          @if (form(); as f) {
+            @if (r.remolque) {
+              <div class="nt-dato" [formGroup]="f">
+                <span class="etiqueta" id="motor-remolque-retiro">Motor del remolque</span>
+                <p-selectbutton
+                  formControlName="remolqueConMotor"
+                  [options]="opcionesMotor"
+                  optionLabel="label"
+                  optionValue="value"
+                  [allowEmpty]="true"
+                  size="small"
+                  ariaLabelledBy="motor-remolque-retiro"
+                />
+              </div>
+            }
+          }
+        </div>
+      </section>
+    }
   }
 
   @if (esEstadia()) {
