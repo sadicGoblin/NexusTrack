@@ -388,7 +388,8 @@ el documento): lo que sigue sale de la descripción de sus columnas y hay que co
   encabezado de los PDF sale del parámetro `EMPRESA_NOMBRE`.
 - **Logotipo**: `public/logo-nexustrakk.svg` (azul, para fondos claros) y
   `logo-nexustrakk-blanco.svg`. El símbolo son cuatro nodos enlazados en zigzag; el nombre usa la
-  tipografía Zen Dots (licencia SIL OFL) convertida a trazos, así el SVG no depende de ninguna
+  tipografía Orbitron ExtraBold (licencia SIL OFL) convertida a trazos; se descartó Zen Dots
+  porque su «k» minúscula se lee como «R». Al ir en trazos, el SVG no depende de ninguna
   fuente instalada.
 - **Fondo**: `public/login-fondo.webp`, una imagen generada con IA que entregó el cliente
   (camión blanco con franjas verdes en un puerto), recortada a 2202 × 1228 para dejar el camión

@@ -46,13 +46,13 @@
   width: fit-content;
 
   img {
-    width: clamp(15rem, 31vw, 30rem);
+    width: clamp(14rem, 28.5vw, 27.5rem);
     height: auto;
   }
 
-  /* Bajo el nombre, centrada con él (el símbolo ocupa el 22 % del ancho del logotipo). */
+  /* Bajo el nombre, centrada con él (el símbolo ocupa la cuarta parte del ancho del logotipo). */
   span {
-    margin: 0.2rem 0 0 22%;
+    margin: 0.2rem 0 0 24.5%;
     text-align: center;
     white-space: nowrap;
     font-size: clamp(0.85rem, 1.35vw, 1.2rem);
@@ -237,7 +237,7 @@
 
   .logo-movil {
     display: block;
-    width: 13.5rem;
+    width: 12.5rem;
     height: auto;
     margin-bottom: 1.75rem;
   }
