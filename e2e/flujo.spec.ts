@@ -132,7 +132,7 @@ test('los informes muestran el flete del mes y la rendición abre su recorrido G
     .getByRole('row', { name: /000001/ })
     .first()
     .click();
-  await page.getByRole('button', { name: 'Trazabilidad' }).click();
+  await page.locator('main').getByRole('button', { name: 'Trazabilidad' }).click();
   await expect(page.locator('.leaflet-container')).toBeVisible();
   await expect(page.getByText('El GPS no está configurado')).toBeVisible();
   await page.keyboard.press('Escape');

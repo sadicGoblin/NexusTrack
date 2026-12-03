@@ -131,3 +131,38 @@ test('el código del packing lo asigna el sistema: no se pide al crear ni se edi
   await expect(dialogo.locator('#c-codigo')).toHaveValue('PK-001');
   await expect(dialogo.locator('#c-codigo')).toBeDisabled();
 });
+
+test('los favoritos quedan en la barra superior, se recuerdan y se quitan con la estrella', async ({
+  page,
+}) => {
+  await ingresar(page);
+  const favoritos = page.getByRole('navigation', { name: 'Favoritos' });
+  await expect(favoritos).toHaveCount(0);
+
+  // Desde la pantalla abierta: la estrella junto al nombre de la pantalla.
+  await page.goto('/operacion/hojas-ruta');
+  await page.getByRole('button', { name: 'Agregar a favoritos', exact: true }).click();
+  await expect(favoritos.getByRole('link', { name: 'Hojas de ruta' })).toBeVisible();
+
+  // Desde el menú lateral: la estrella que aparece al pasar por cada opción.
+  const menu = page.locator('aside.lateral');
+  await menu.locator('a[href="/operacion/vales-combustible"]').hover();
+  await menu.getByRole('button', { name: 'Agregar a favoritos: Vales de combustible' }).click();
+  await expect(favoritos.getByRole('link')).toHaveText(['Hojas de ruta', 'Vales de combustible']);
+
+  // Se recuerdan y sirven con el menú contraído, sin abrirlo.
+  await page.reload();
+  await expect(favoritos.getByRole('link')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Contraer menú' }).click();
+  await page.goto('/inicio');
+  await favoritos.getByRole('link', { name: 'Vales de combustible' }).click();
+  await expect(page).toHaveURL(/\/operacion\/vales-combustible/);
+  await expect(page.getByRole('heading', { name: 'Vales de combustible' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Quitar de favoritos', exact: true }).click();
+  await expect(favoritos.getByRole('link')).toHaveText(['Hojas de ruta']);
+  await page.getByRole('button', { name: 'Expandir menú' }).click();
+  await menu.locator('a[href="/operacion/hojas-ruta"]').hover();
+  await menu.getByRole('button', { name: 'Quitar de favoritos: Hojas de ruta' }).click();
+  await expect(favoritos).toHaveCount(0);
+});

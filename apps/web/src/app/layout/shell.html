@@ -41,17 +41,35 @@
       }
       <!-- En el menú contraído (solo íconos) se ven todos los grupos. -->
       @for (item of compacto || grupo.abierto ? grupo.items : []; track item.ruta) {
-        <a
-          class="enlace"
-          [routerLink]="item.ruta"
-          routerLinkActive="activo"
-          (click)="menuVisible.set(false)"
-          [pTooltip]="item.etiqueta"
-          tooltipPosition="right"
-          [tooltipDisabled]="!compacto"
-        >
-          <i [class]="item.icono"></i><span>{{ item.etiqueta }}</span>
-        </a>
+        <div class="item">
+          <a
+            class="enlace"
+            [routerLink]="item.ruta"
+            routerLinkActive="activo"
+            (click)="menuVisible.set(false)"
+            [pTooltip]="item.etiqueta"
+            tooltipPosition="right"
+            [tooltipDisabled]="!compacto"
+          >
+            <i [class]="item.icono"></i><span>{{ item.etiqueta }}</span>
+          </a>
+          @if (!compacto) {
+            <!-- Estrella al pasar el mouse: deja la pantalla a mano en la barra superior. -->
+            <button
+              type="button"
+              class="fav"
+              [class.marcada]="esFavorito(item.ruta)"
+              (click)="alternarFavorito(item.ruta)"
+              [attr.aria-label]="
+                (esFavorito(item.ruta) ? 'Quitar de favoritos: ' : 'Agregar a favoritos: ') +
+                item.etiqueta
+              "
+              [attr.aria-pressed]="esFavorito(item.ruta)"
+            >
+              <i class="pi" [class]="esFavorito(item.ruta) ? 'pi-star-fill' : 'pi-star'"></i>
+            </button>
+          }
+        </div>
       }
     }
   </nav>
@@ -91,6 +109,42 @@
         }
         <span class="ruta-item">{{ seccion().item }}</span>
       </div>
+      @if (seccion().ruta; as ruta) {
+        <p-button
+          class="estrella"
+          [class.marcada]="esFavorito(ruta)"
+          [icon]="esFavorito(ruta) ? 'pi pi-star-fill' : 'pi pi-star'"
+          [text]="true"
+          [rounded]="true"
+          severity="secondary"
+          size="small"
+          (onClick)="alternarFavorito(ruta)"
+          [ariaLabel]="esFavorito(ruta) ? 'Quitar de favoritos' : 'Agregar a favoritos'"
+          [pTooltip]="
+            esFavorito(ruta)
+              ? 'Quitar esta pantalla de favoritos'
+              : 'Agregar esta pantalla a favoritos'
+          "
+          tooltipPosition="bottom"
+        />
+      }
+      <!-- Favoritos: accesos directos que cada usuario elige, para no depender del menú lateral. -->
+      @if (favoritos().length) {
+        <nav class="favoritos" aria-label="Favoritos">
+          @for (f of favoritos(); track f.ruta) {
+            <a
+              class="favorito"
+              [routerLink]="f.ruta"
+              routerLinkActive="activo"
+              [pTooltip]="f.etiqueta"
+              tooltipPosition="bottom"
+              [tooltipDisabled]="!pantallaAngosta()"
+            >
+              <i [class]="f.icono"></i><span>{{ f.etiqueta }}</span>
+            </a>
+          }
+        </nav>
+      }
       <div class="acciones">
         <p-button
           [icon]="oscuro() ? 'pi pi-sun' : 'pi pi-moon'"

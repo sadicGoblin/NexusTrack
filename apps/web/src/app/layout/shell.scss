@@ -21,6 +21,13 @@
   border-right: 1px solid var(--p-content-border-color);
   padding: 1rem 0.75rem;
   transition: width 0.2s ease;
+  /* Barra de desplazamiento fina y discreta: solo se nota al pasar el mouse. */
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+
+  &:hover {
+    scrollbar-color: var(--p-content-border-color) transparent;
+  }
 }
 
 /*
@@ -30,6 +37,8 @@
  */
 .lateral.compacto {
   width: calc(4rem + 1px);
+  /* Sin barra: ocuparía un cuarto del ancho y descentra los íconos. Se desplaza con la rueda. */
+  scrollbar-width: none;
 
   .marca-texto,
   .grupo span,
@@ -180,6 +189,47 @@
   }
 }
 
+.item {
+  position: relative;
+}
+
+/* Estrella de favorito: aparece al pasar por la opción del menú. */
+.fav {
+  position: absolute;
+  top: 50%;
+  right: 0.3rem;
+  transform: translateY(-50%);
+  display: flex;
+  padding: 0.35rem;
+  border: none;
+  border-radius: 6px;
+  background: var(--nt-lateral-fondo);
+  color: var(--p-text-muted-color);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s;
+
+  i {
+    font-size: 0.8rem;
+  }
+
+  &.marcada {
+    color: var(--p-amber-500);
+  }
+
+  &:hover {
+    color: var(--p-primary-color);
+  }
+
+  &:focus-visible {
+    opacity: 1;
+  }
+}
+
+.item:hover .fav {
+  opacity: 1;
+}
+
 .version {
   margin-top: auto;
   padding: 1.25rem 0.75rem 0;
@@ -250,6 +300,61 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.estrella {
+  margin-left: -0.4rem;
+  flex-shrink: 0;
+}
+
+:host ::ng-deep .estrella.marcada .p-button-icon {
+  color: var(--p-amber-500);
+}
+
+/* Accesos directos: una fila que se desplaza de lado si no cabe, sin barra a la vista. */
+.favoritos {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  flex: 1;
+  min-width: 0;
+  padding-left: 0.75rem;
+  border-left: 1px solid var(--p-content-border-color);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.favorito {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+  padding: 0.4rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+  color: var(--p-text-color);
+  transition: background 0.15s;
+
+  i {
+    font-size: 0.85rem;
+    color: var(--p-text-muted-color);
+  }
+
+  &:hover {
+    background: var(--p-content-hover-background);
+  }
+
+  &.activo {
+    background: var(--p-highlight-background);
+    color: var(--p-highlight-color);
+
+    i {
+      color: inherit;
+    }
+  }
 }
 
 .acciones {
@@ -344,5 +449,20 @@
 
   .usuario-texto {
     display: none;
+  }
+
+  /* En pantallas angostas los favoritos quedan como íconos, con el nombre en un tooltip. */
+  .favorito {
+    padding: 0.5rem;
+
+    span {
+      display: none;
+    }
+  }
+}
+
+@media (min-width: 1025px) {
+  .ruta {
+    flex-shrink: 0;
   }
 }

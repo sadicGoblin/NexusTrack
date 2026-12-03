@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -22,6 +22,18 @@ const CLAVE_TEMA = 'nt-tema';
 const CLAVE_MENU = 'nt-menu-compacto';
 /** Grupos del menú que el usuario abrió o cerró: { titulo: abierto }. */
 const CLAVE_GRUPOS = 'nt-menu-grupos';
+
+/** Pantallas favoritas de cada usuario en este navegador: lista de rutas, en el orden elegido. */
+const CLAVE_FAVORITOS = 'nt-favoritos';
+
+function leerFavoritos(clave: string): string[] {
+  try {
+    const lista: unknown = JSON.parse(leerPreferencia(clave) ?? '[]');
+    return Array.isArray(lista) ? lista.filter((r): r is string => typeof r === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 function leerGrupos(): Record<string, boolean> {
   try {
@@ -107,8 +119,18 @@ export class Shell {
     const url = this.url();
     for (const g of MENU)
       for (const i of g.items)
-        if (url.startsWith(i.ruta)) return { grupo: g.titulo, item: i.etiqueta };
-    return { grupo: '', item: '' };
+        if (url.startsWith(i.ruta)) return { grupo: g.titulo, item: i.etiqueta, ruta: i.ruta };
+    return { grupo: '', item: '', ruta: '' };
+  });
+
+  private readonly claveFavoritos = computed(() => `${CLAVE_FAVORITOS}-${this.usuario()?.id ?? 0}`);
+  private readonly rutasFavoritas = signal<string[]>([]);
+  /** Favoritos del usuario, solo las pantallas que su perfil puede ver. */
+  readonly favoritos = computed(() => {
+    const items = this.menu().flatMap((g) => g.items);
+    return this.rutasFavoritas()
+      .map((ruta) => items.find((i) => i.ruta === ruta))
+      .filter((i) => !!i);
   });
 
   readonly menuUsuario: MenuItem[] = [
@@ -129,11 +151,27 @@ export class Shell {
 
   constructor() {
     aplicarTema(this.oscuro());
+    effect(() => {
+      const clave = this.claveFavoritos();
+      untracked(() => this.rutasFavoritas.set(leerFavoritos(clave)));
+    });
     const alCambiar = (e: MediaQueryListEvent) => this.pantallaAngosta.set(e.matches);
     this.consultaAngosta?.addEventListener('change', alCambiar);
     inject(DestroyRef).onDestroy(() =>
       this.consultaAngosta?.removeEventListener('change', alCambiar),
     );
+  }
+
+  esFavorito(ruta: string): boolean {
+    return this.rutasFavoritas().includes(ruta);
+  }
+
+  /** Agrega la pantalla al final de los favoritos, o la quita si ya estaba. */
+  alternarFavorito(ruta: string): void {
+    this.rutasFavoritas.update((lista) =>
+      lista.includes(ruta) ? lista.filter((r) => r !== ruta) : [...lista, ruta],
+    );
+    guardarPreferencia(this.claveFavoritos(), JSON.stringify(this.rutasFavoritas()));
   }
 
   alternarGrupo(titulo: string, abierto: boolean): void {
