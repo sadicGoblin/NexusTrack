@@ -1,60 +1,88 @@
-<div class="pantalla">
-  <section class="panel-marca" aria-hidden="true">
+<div class="pantalla" [style.background-image]="fondo">
+  <section class="panel-marca">
     <div class="marca">
-      <img src="favicon.svg" alt="" width="44" height="44" />
-      <span>NexusTrack</span>
+      <img src="logo-nexustrakk-blanco.svg" alt="NexusTrakk" width="404" height="48" />
+      <span>Gestión y Trazabilidad de Cargas</span>
     </div>
     <div class="mensaje">
-      <h2>Fletes bajo control, de la orden de retiro a la rendición.</h2>
+      <h2>Gestión de Órdenes de Retiro y Carga,<br />de Fletes y Rendiciones</h2>
       <ul>
-        <li><i class="pi pi-check-circle"></i> Órdenes de retiro y de carga con hoja de ruta</li>
-        <li><i class="pi pi-check-circle"></i> Vales de dinero y combustible por viaje</li>
-        <li><i class="pi pi-check-circle"></i> Rendiciones con viáticos y gastos</li>
-        <li><i class="pi pi-check-circle"></i> Exportación a PDF y Excel</li>
+        <li><i class="pi pi-check"></i> Órdenes de Retiro y de Carga</li>
+        <li><i class="pi pi-check"></i> Hojas de Ruta</li>
+        <li><i class="pi pi-check"></i> Anticipos de Dinero y Órdenes de Entrega de Combustible</li>
+        <li><i class="pi pi-check"></i> Rendiciones de Gastos en Ruta y Viáticos</li>
+        <li><i class="pi pi-check"></i> Control de Fletes</li>
       </ul>
     </div>
-    <small>© NexusTrack</small>
   </section>
 
   <section class="panel-form">
     <form class="tarjeta" (ngSubmit)="ingresar()" novalidate>
+      <img class="logo-movil" src="logo-nexustrakk.svg" alt="NexusTrakk" width="270" height="32" />
       <h1>Ingresar</h1>
-      <p class="nt-tenue">Use su correo y contraseña de NexusTrack.</p>
+      <p class="bajada">Utilice su correo y contraseña de NexusTrakk</p>
 
       @if (error()) {
         <p-message severity="error" class="aviso">{{ error() }}</p-message>
       }
 
       <label for="email">Correo</label>
-      <input
-        pInputText
-        id="email"
-        name="email"
-        type="email"
-        [(ngModel)]="email"
-        autocomplete="username"
-        autofocus
-      />
+      <div class="campo">
+        <i class="pi pi-envelope" aria-hidden="true"></i>
+        <input
+          pInputText
+          id="email"
+          name="email"
+          type="email"
+          placeholder="Correo"
+          [(ngModel)]="email"
+          autocomplete="username"
+          autofocus
+        />
+      </div>
 
       <label for="password">Contraseña</label>
-      <p-password
-        inputId="password"
-        name="password"
-        [(ngModel)]="password"
-        [feedback]="false"
-        [toggleMask]="true"
-        [fluid]="true"
-        autocomplete="current-password"
-      />
+      <div class="campo">
+        <i class="pi pi-lock" aria-hidden="true"></i>
+        <input
+          pInputText
+          id="password"
+          name="password"
+          [type]="verPassword() ? 'text' : 'password'"
+          placeholder="Contraseña"
+          [(ngModel)]="password"
+          autocomplete="current-password"
+        />
+        <button
+          type="button"
+          class="ojo"
+          (click)="verPassword.set(!verPassword())"
+          [attr.aria-label]="verPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+          [attr.aria-pressed]="verPassword()"
+        >
+          <i class="pi" [class]="verPassword() ? 'pi-eye' : 'pi-eye-slash'"></i>
+        </button>
+      </div>
+
+      <button type="button" class="olvido" (click)="ayudaPassword.set(!ayudaPassword())">
+        ¿Olvidó su contraseña?
+      </button>
+      @if (ayudaPassword()) {
+        <p-message severity="info" class="aviso">
+          Pida a un administrador del sistema que le asigne una contraseña nueva; después puede
+          cambiarla desde su cuenta.
+        </p-message>
+      }
 
       <p-button
         type="submit"
-        label="Ingresar"
-        icon="pi pi-sign-in"
+        label="Iniciar Sesión"
         [loading]="enviando()"
+        [rounded]="true"
         styleClass="boton"
         [fluid]="true"
       />
+      <p class="sin-cuenta">¿No tiene una cuenta? Solicítela al administrador del sistema.</p>
     </form>
   </section>
 </div>

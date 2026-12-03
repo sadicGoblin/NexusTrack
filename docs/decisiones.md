@@ -374,3 +374,18 @@ el documento): lo que sigue sale de la descripción de sus columnas y hay que co
 - Solo se muestran las pantallas que el perfil puede ver. En pantallas angostas quedan como íconos.
 - El menú contraído ya no muestra barra de desplazamiento (ocupaba un cuarto de su ancho); el
   expandido usa una fina que aparece al pasar el mouse.
+
+## 24. Pantalla de ingreso y logotipo NexusTrakk
+
+- Diseño pedido el 03-12-2026 con una maqueta: imagen de un puerto de noche a pantalla completa,
+  la marca a la izquierda sobre un velo oscuro y el formulario en un panel claro a la derecha.
+- **Logotipo**: `public/logo-nexustrakk.svg` (azul, para fondos claros) y
+  `logo-nexustrakk-blanco.svg`. El símbolo son cuatro nodos enlazados en zigzag; el nombre usa la
+  tipografía Zen Dots (licencia SIL OFL) convertida a trazos, así el SVG no depende de ninguna
+  fuente instalada. El nombre va como en la maqueta, **NexusTrakk**; el resto de la aplicación
+  (menú, títulos, PDF) sigue diciendo NexusTrack hasta que se confirme el nombre definitivo.
+- **Fondo**: `public/login-fondo.svg` es una ilustración provisoria. Para usar una fotografía
+  se deja el archivo en `public` y se cambia `IMAGEN_FONDO` en `login.ts`; el velo oscuro del
+  CSS mantiene legible el texto con cualquier imagen.
+- «¿Olvidó su contraseña?» solo informa que la restablece un administrador: no hay recuperación
+  por correo (la API no envía correos). No hay registro de cuentas: las crea el administrador.

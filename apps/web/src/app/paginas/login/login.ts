@@ -5,12 +5,17 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Button } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
-import { Password } from 'primeng/password';
 import { SesionService } from '../../nucleo/sesion.service';
+
+/**
+ * Imagen de fondo, en la carpeta public. Hoy es una ilustración provisoria; para usar una
+ * fotografía basta dejar el archivo ahí y poner aquí su nombre (por ejemplo login-fondo.webp).
+ */
+const IMAGEN_FONDO = 'login-fondo.svg';
 
 @Component({
   selector: 'nt-login',
-  imports: [FormsModule, InputText, Password, Button, Message],
+  imports: [FormsModule, InputText, Button, Message],
   templateUrl: './login.html',
   styleUrl: './login.scss',
 })
@@ -19,8 +24,12 @@ export class Login {
   private readonly router = inject(Router);
   private readonly ruta = inject(ActivatedRoute);
 
+  readonly fondo = `url(${IMAGEN_FONDO})`;
   email = '';
   password = '';
+  readonly verPassword = signal(false);
+  /** Aviso de «¿Olvidó su contraseña?»: aún no hay restablecimiento por correo. */
+  readonly ayudaPassword = signal(false);
   readonly enviando = signal(false);
   readonly error = signal<string | null>(null);
 

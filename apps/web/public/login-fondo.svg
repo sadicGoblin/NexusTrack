@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <!-- Fondo provisorio de la pantalla de ingreso: puerto de noche con un camión blanco de franjas
+       verdes. Se reemplaza por una fotografía (login-fondo.webp) sin tocar el código. -->
+  <defs>
+    <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#050d1f"/>
+      <stop offset="0.55" stop-color="#0c2447"/>
+      <stop offset="1" stop-color="#16345f"/>
+    </linearGradient>
+    <linearGradient id="suelo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a2a44"/>
+      <stop offset="1" stop-color="#070d1a"/>
+    </linearGradient>
+    <radialGradient id="resplandor" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffd58a" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffd58a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="foco" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.25" stop-color="#eaf4ff" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#bcd9ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="haz" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#dcecff" stop-opacity="0.38"/>
+      <stop offset="1" stop-color="#dcecff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="caja" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f4f7fb"/>
+      <stop offset="1" stop-color="#aebccf"/>
+    </linearGradient>
+    <pattern id="ventanas" width="26" height="30" patternUnits="userSpaceOnUse">
+      <rect x="6" y="8" width="7" height="9" fill="#f6c66a" opacity="0.55"/>
+      <rect x="17" y="20" width="6" height="7" fill="#9fc4ff" opacity="0.35"/>
+    </pattern>
+    <pattern id="ondulado" width="14" height="10" patternUnits="userSpaceOnUse">
+      <rect width="2" height="10" fill="#000" opacity="0.18"/>
+    </pattern>
+  </defs>
+
+  <rect width="1920" height="1080" fill="url(#cielo)"/>
+
+  <!-- Ciudad y grúas del puerto -->
+  <g fill="#0a1830">
+    <rect x="620" y="420" width="90" height="330"/>
+    <rect x="730" y="340" width="70" height="410"/>
+    <rect x="820" y="470" width="120" height="280"/>
+    <rect x="960" y="380" width="80" height="370"/>
+    <rect x="1060" y="300" width="64" height="450"/>
+    <rect x="1140" y="440" width="110" height="310"/>
+    <rect x="1270" y="360" width="76" height="390"/>
+    <rect x="1700" y="330" width="90" height="420"/>
+    <rect x="1800" y="420" width="120" height="330"/>
+  </g>
+  <g fill="url(#ventanas)">
+    <rect x="620" y="420" width="90" height="330"/>
+    <rect x="730" y="340" width="70" height="410"/>
+    <rect x="820" y="470" width="120" height="280"/>
+    <rect x="960" y="380" width="80" height="370"/>
+    <rect x="1060" y="300" width="64" height="450"/>
+    <rect x="1140" y="440" width="110" height="310"/>
+    <rect x="1270" y="360" width="76" height="390"/>
+    <rect x="1700" y="330" width="90" height="420"/>
+    <rect x="1800" y="420" width="120" height="330"/>
+  </g>
+  <g fill="none" stroke="#12284a" stroke-width="7">
+    <path d="M330 760V470h250M380 470v290M330 520l250-50M455 470v70"/>
+    <path d="M110 760V520h200M150 520v240M110 560l200-40"/>
+  </g>
+  <g>
+    <circle cx="380" cy="470" r="60" fill="url(#resplandor)"/>
+    <circle cx="150" cy="520" r="50" fill="url(#resplandor)"/>
+    <circle cx="900" cy="560" r="90" fill="url(#resplandor)"/>
+    <circle cx="1210" cy="600" r="80" fill="url(#resplandor)"/>
+  </g>
+
+  <!-- Patio y camino -->
+  <rect y="740" width="1920" height="340" fill="url(#suelo)"/>
+  <path d="M0 1080L620 760h260L1120 1080z" fill="#0c1424"/>
+  <g fill="#e8eef7" opacity="0.5">
+    <path d="M742 790l12 0-34 50-22 0z"/>
+    <path d="M690 880l30 0-64 86-48 0z"/>
+    <path d="M580 1010l56 0-52 70-78 0z"/>
+  </g>
+
+  <!-- Contenedores apilados -->
+  <g>
+    <rect x="1320" y="640" width="230" height="100" fill="#8f2b2b"/>
+    <rect x="1320" y="536" width="230" height="100" fill="#2f5d9c"/>
+    <rect x="1320" y="432" width="230" height="100" fill="#a8452d"/>
+    <rect x="1556" y="640" width="230" height="100" fill="#2c7a57"/>
+    <rect x="1556" y="536" width="230" height="100" fill="#933030"/>
+    <rect x="1556" y="432" width="230" height="100" fill="#284f86"/>
+    <rect x="1556" y="328" width="230" height="100" fill="#3a3f4f"/>
+    <rect x="1792" y="640" width="128" height="100" fill="#2f5d9c"/>
+    <rect x="1792" y="536" width="128" height="100" fill="#2c7a57"/>
+    <rect x="1320" y="328" width="600" height="412" fill="url(#ondulado)"/>
+    <rect x="1320" y="328" width="600" height="412" fill="#050d1f" opacity="0.28"/>
+  </g>
+
+  <!-- Camión blanco con franjas verdes -->
+  <g transform="translate(-270 0)">
+    <path d="M300 1010L880 800h160L640 1080H300z" fill="url(#haz)"/>
+    <!-- Semirremolque -->
+    <path d="M1030 470l300 40v330l-300 60z" fill="url(#caja)"/>
+    <path d="M1030 470l300 40v330l-300 60z" fill="url(#ondulado)" opacity="0.5"/>
+    <path d="M1030 640l300 16v26l-300-10z" fill="#1f9d55"/>
+    <path d="M1030 690l300 10v12l-300-6z" fill="#157a41"/>
+    <path d="M1030 470l300 40v10l-300-38z" fill="#ffffff"/>
+    <!-- Cabina -->
+    <path d="M800 560q4-40 44-44h150q36 0 36 36v330H800z" fill="#f7f9fc"/>
+    <path d="M822 580q2-30 30-32h130q24 0 24 24v86H822z" fill="#0d1b30"/>
+    <path d="M822 600l184-18v24l-184 18z" fill="#2a4a78" opacity="0.6"/>
+    <path d="M800 716h230v26H800z" fill="#1f9d55"/>
+    <path d="M800 748h230v10H800z" fill="#157a41"/>
+    <rect x="842" y="772" width="146" height="76" rx="8" fill="#1a2233"/>
+    <g stroke="#3a465c" stroke-width="5">
+      <path d="M850 788h130M850 804h130M850 820h130M850 836h130"/>
+    </g>
+    <rect x="800" y="858" width="230" height="34" rx="6" fill="#c8d2e0"/>
+    <rect x="1030" y="560" width="14" height="330" fill="#9aa8bc"/>
+    <!-- Ruedas -->
+    <ellipse cx="826" cy="898" rx="30" ry="34" fill="#090d16"/>
+    <ellipse cx="1004" cy="898" rx="30" ry="34" fill="#090d16"/>
+    <ellipse cx="1210" cy="878" rx="24" ry="30" fill="#090d16"/>
+    <ellipse cx="1270" cy="868" rx="22" ry="28" fill="#090d16"/>
+    <!-- Luces -->
+    <g fill="#ffb347">
+      <circle cx="846" cy="524" r="5"/><circle cx="884" cy="520" r="5"/><circle cx="922" cy="518" r="5"/>
+      <circle cx="960" cy="520" r="5"/><circle cx="996" cy="524" r="5"/>
+    </g>
+    <circle cx="822" cy="812" r="64" fill="url(#foco)" opacity="0.9"/>
+    <circle cx="1008" cy="812" r="64" fill="url(#foco)" opacity="0.9"/>
+    <rect x="806" y="796" width="30" height="32" rx="6" fill="#ffffff"/>
+    <rect x="994" y="796" width="30" height="32" rx="6" fill="#ffffff"/>
+  </g>
+</svg>
