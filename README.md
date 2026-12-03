@@ -6,7 +6,7 @@ conductores, asignaciones y tarifas, y el flujo operativo completo de cada flete
 rendición del conductor de la casa o aviso de recepción de guías del fletero), con exportación a
 PDF y Excel.
 
-- Requerimientos funcionales: [docs/NexusTrack.md](docs/NexusTrack.md)
+- Requerimientos funcionales: [docs/NexusTrakk.md](docs/NexusTrakk.md)
 - Plan y estado de construcción: [docs/plan.md](docs/plan.md)
 - Decisiones técnicas: [docs/decisiones.md](docs/decisiones.md)
 

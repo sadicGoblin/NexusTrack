@@ -74,7 +74,7 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
                               Text('Inicie sesión', style: tema.textTheme.titleLarge),
                               const SizedBox(height: 4),
                               Text(
-                                'Use el mismo correo y contraseña de NexusTrack en el computador.',
+                                'Use el mismo correo y contraseña de NexusTrakk en el computador.',
                                 style: tema.textTheme.bodySmall?.copyWith(fontSize: 13),
                               ),
                               const SizedBox(height: 22),
@@ -169,7 +169,7 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
                   children: [
                     Icon(Icons.lock_rounded, size: 13, color: context.nt.tenue),
                     const SizedBox(width: 6),
-                    Text('Conexión cifrada · NexusTrack', style: tema.textTheme.bodySmall),
+                    Text('Conexión cifrada · NexusTrakk', style: tema.textTheme.bodySmall),
                   ],
                 ),
               ),
@@ -208,7 +208,7 @@ class _Portada extends StatelessWidget {
               ),
               const SizedBox(height: 18),
               const Text(
-                'NexusTrack',
+                'NexusTrakk',
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 32,

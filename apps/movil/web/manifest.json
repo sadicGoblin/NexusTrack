@@ -1,11 +1,11 @@
 {
-    "name": "NexusTrack",
-    "short_name": "NexusTrack",
+    "name": "NexusTrakk",
+    "short_name": "NexusTrakk",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#F4F6F9",
     "theme_color": "#0B3D66",
-    "description": "NexusTrack móvil: consulta de fletes",
+    "description": "NexusTrakk móvil: consulta de fletes",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

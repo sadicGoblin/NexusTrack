@@ -27,7 +27,7 @@ const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: proc
 const advertencias: string[] = [];
 const avisar = (msg: string) => advertencias.push(msg);
 
-/** Correcciones de tipeo conocidas en la planilla (documentadas en docs/NexusTrack.md). */
+/** Correcciones de tipeo conocidas en la planilla (documentadas en docs/NexusTrakk.md). */
 const CORRECCIONES: Record<string, string> = { PLATADORMA: 'PLATAFORMA' };
 
 /** Códigos fijos para los catálogos que gobiernan lógica. */

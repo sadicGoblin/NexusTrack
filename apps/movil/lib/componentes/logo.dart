@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../tema.dart';
 
-/// Logo de NexusTrack, el mismo trazo del favicon de la web: la «N» blanca sobre azul marino
+/// Logo de NexusTrakk, el mismo trazo del favicon de la web: la «N» blanca sobre azul marino
 /// con el punto celeste. Con [fondo] en falso dibuja solo la «N» y el punto (sobre el degradado).
 class Logo extends StatelessWidget {
   const Logo({super.key, this.tamano = 56, this.fondo = true});

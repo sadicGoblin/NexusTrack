@@ -380,10 +380,12 @@ el documento): lo que sigue sale de la descripción de sus columnas y hay que co
 - Diseño pedido el 03-12-2026 con una maqueta: imagen de un puerto de noche a pantalla completa,
   la marca a la izquierda sobre un velo oscuro y el formulario en un panel claro a la derecha.
 - **Nombre**: el producto pasa a llamarse **NexusTrakk** (con dos k) en todo lo que ve el
-  usuario: ingreso, menú, títulos de pestaña, avisos, documentación y autor de los Excel. No
-  cambian los nombres técnicos (repositorio, paquetes `@nexustrack/*`, base de datos,
-  contenedores, dominios, correos de usuario) ni los archivos `docs/NexusTrack.md` y
-  `NexusTrack.xlsx`. El encabezado de los PDF sale del parámetro `EMPRESA_NOMBRE`.
+  usuario: ingreso, menú, títulos de pestaña, avisos, documentación, autor de los Excel y la app
+  móvil (en su código; la app instalada cambia cuando se vuelva a compilar). No cambian los
+  nombres técnicos, porque cambiarlos rompe accesos o despliegues: repositorio, paquetes
+  `@nexustrack/*`, base de datos, contenedores, dominios, proyecto de Firebase y correos de
+  usuario. La planilla del cliente conserva su nombre de archivo, `NexusTrack.xlsx`. El
+  encabezado de los PDF sale del parámetro `EMPRESA_NOMBRE`.
 - **Logotipo**: `public/logo-nexustrakk.svg` (azul, para fondos claros) y
   `logo-nexustrakk-blanco.svg`. El símbolo son cuatro nodos enlazados en zigzag; el nombre usa la
   tipografía Zen Dots (licencia SIL OFL) convertida a trazos, así el SVG no depende de ninguna

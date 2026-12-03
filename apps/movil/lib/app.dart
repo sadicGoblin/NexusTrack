@@ -5,12 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'router.dart';
 import 'tema.dart';
 
-class NexusTrackApp extends ConsumerWidget {
-  const NexusTrackApp({super.key});
+class NexusTrakkApp extends ConsumerWidget {
+  const NexusTrakkApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => MaterialApp.router(
-    title: 'NexusTrack',
+    title: 'NexusTrakk',
     debugShowCheckedModeBanner: false,
     theme: tema(Brightness.light),
     darkTheme: tema(Brightness.dark),

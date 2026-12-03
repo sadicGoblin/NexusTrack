@@ -245,7 +245,7 @@ class _Cabecera extends StatelessWidget {
                   ),
                   const SizedBox(width: 10),
                   const Text(
-                    'NexusTrack',
+                    'NexusTrakk',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 18,

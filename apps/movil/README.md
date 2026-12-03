@@ -1,7 +1,7 @@
-# NexusTrack móvil
+# NexusTrakk móvil
 
 App Flutter para que el personal de la empresa **consulte** desde el teléfono lo que se registra
-en NexusTrack. Usa las mismas cuentas y la misma API que la web; no modifica datos.
+en NexusTrakk. Usa las mismas cuentas y la misma API que la web; no modifica datos.
 
 | Pantalla | Qué muestra                                                                         |
 | -------- | ----------------------------------------------------------------------------------- |

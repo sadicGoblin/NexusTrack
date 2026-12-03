@@ -1,6 +1,6 @@
 # NexusTrakk — Plan de construcción
 
-Plan para construir la plataforma descrita en `NexusTrack.md`. Está pensado para
+Plan para construir la plataforma descrita en `NexusTrakk.md`. Está pensado para
 un desarrollador con experiencia en Angular que quiere un resultado profesional
 en el menor tiempo posible.
 
@@ -145,7 +145,7 @@ nexustrack/
 │   └── shared/       tipos y DTOs compartidos (TypeScript), validadores de RUT, formatos
 ├── prisma/           schema.prisma, migraciones, seed desde NexusTrack.xlsx
 ├── docker/           compose para desarrollo y producción
-├── docs/             NexusTrack.md, plan.md, decisiones
+├── docs/             NexusTrakk.md, plan.md, decisiones
 └── .github/workflows CI: lint, pruebas, build
 ```
 

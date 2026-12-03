@@ -19,7 +19,7 @@ class ErrorApi implements Exception {
 
 const _cookie = 'nt_refresh';
 
-/// Cliente de la API de NexusTrack. Usa el token de acceso (15 minutos) y, cuando vence, lo
+/// Cliente de la API de NexusTrakk. Usa el token de acceso (15 minutos) y, cuando vence, lo
 /// renueva con la cookie de sesión; si la sesión también venció, avisa con [alPerderSesion].
 class Api {
   Api({required this.credenciales, required this.alPerderSesion, Dio? dio})
