@@ -32,6 +32,7 @@ import { CuentasModule } from './cuentas/cuentas.js';
 import { InformesModule } from './informes/informes.js';
 import { RecorridosModule } from './recorridos/recorridos.js';
 import { AdjuntosModule } from './adjuntos/adjuntos.js';
+import { TallerModule } from './taller/taller.js';
 
 @Module({
   imports: [
@@ -70,6 +71,7 @@ import { AdjuntosModule } from './adjuntos/adjuntos.js';
     CuentasModule,
     InformesModule,
     RecorridosModule,
+    TallerModule,
     InicioModule,
   ],
   controllers: [SaludController],

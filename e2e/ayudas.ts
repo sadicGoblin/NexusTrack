@@ -16,7 +16,8 @@ export async function escribirNumero(campo: Locator, valor: string): Promise<voi
   await campo.click();
   await campo.press('ControlOrMeta+a');
   await campo.press('Backspace');
-  await campo.pressSequentially(valor);
+  // Con una pausa mínima entre teclas: sin ella, a veces la coma decimal se pierde.
+  await campo.pressSequentially(valor, { delay: 20 });
   await campo.press('Tab');
 }
 

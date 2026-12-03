@@ -2,6 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   apellidosNombres,
   calcularCombustible,
+  calcularMantencion,
+  CONFIG_MANTENCION_POR_DEFECTO,
+  configMantencion,
+  formatearDuracion,
+  horasDecimales,
+  intervaloMantencion,
+  minutosTaller,
+  textoAlertaMantencion,
   calcularDvRut,
   calcularControlFlete,
   calcularRendicion,
@@ -331,5 +339,81 @@ describe('control de fletes', () => {
       margen: 261600,
       rentabilidad: 0.2616,
     });
+  });
+});
+
+describe('Taller de mantención', () => {
+  it('calcula las horas entre ingreso y salida', () => {
+    expect(minutosTaller('08:00', '16:30')).toBe(510);
+    expect(horasDecimales(510)).toBe(8.5);
+    expect(horasDecimales(minutosTaller('08:15', '09:00'))).toBe(0.75);
+    expect(formatearDuracion(8.5)).toBe('8:30');
+    expect(formatearDuracion(0.75)).toBe('0:45');
+    expect(minutosTaller('08:00', null)).toBeNull();
+    expect(horasDecimales(null)).toBeNull();
+    expect(formatearDuracion(null)).toBe('');
+  });
+
+  it('usa el intervalo según el año del camión', () => {
+    const c = CONFIG_MANTENCION_POR_DEFECTO;
+    expect(intervaloMantencion(2021, c)).toBe(19_500);
+    expect(intervaloMantencion(2022, c)).toBe(39_500);
+    expect(intervaloMantencion(2025, c)).toBe(39_500);
+    // Sin año se usa el intervalo corto: mejor avisar antes que después.
+    expect(intervaloMantencion(null, c)).toBe(19_500);
+  });
+
+  it('avisa 500 km antes y marca vencida al llegar al kilometraje', () => {
+    const c = CONFIG_MANTENCION_POR_DEFECTO;
+    const con = (kmActual: number | null) =>
+      calcularMantencion({ anio: 2018, kmActual, ultimaMantencionKm: 100_000 }, c);
+    expect(con(110_000)).toMatchObject({ proximaKm: 119_500, faltanKm: 9_500, estado: 'AL_DIA' });
+    expect(con(118_999)).toMatchObject({ faltanKm: 501, estado: 'AL_DIA' });
+    expect(con(119_000)).toMatchObject({ faltanKm: 500, estado: 'PROXIMA' });
+    expect(con(119_500)).toMatchObject({ faltanKm: 0, estado: 'VENCIDA' });
+    expect(con(121_000)).toMatchObject({ faltanKm: -1_500, estado: 'VENCIDA' });
+    // Sin lectura posterior, o con una menor que la de la mantención, se cuenta desde la mantención.
+    expect(con(null)).toMatchObject({ faltanKm: 19_500, estado: 'AL_DIA' });
+    expect(con(90_000)).toMatchObject({ faltanKm: 19_500, estado: 'AL_DIA' });
+    expect(
+      calcularMantencion({ anio: 2023, kmActual: 139_100, ultimaMantencionKm: 100_000 }, c),
+    ).toMatchObject({ intervaloKm: 39_500, proximaKm: 139_500, faltanKm: 400, estado: 'PROXIMA' });
+  });
+
+  it('no calcula sin una mantención registrada', () => {
+    expect(
+      calcularMantencion(
+        { anio: 2018, kmActual: 250_000, ultimaMantencionKm: null },
+        CONFIG_MANTENCION_POR_DEFECTO,
+      ),
+    ).toEqual({ intervaloKm: 19_500, proximaKm: null, faltanKm: null, estado: 'SIN_REGISTRO' });
+  });
+
+  it('lee la configuración de Parámetros y cae a los valores por defecto', () => {
+    const valores: Record<string, string> = {
+      MANTENCION_KM_ANTERIORES: '20.000',
+      MANTENCION_KM_ALERTA: '',
+      MANTENCION_ANIO_CORTE: 'abc',
+    };
+    expect(configMantencion((clave) => valores[clave])).toEqual({
+      anioCorte: 2022,
+      kmAnteriores: 20_000,
+      kmDesdeCorte: 39_500,
+      kmAlerta: 500,
+    });
+  });
+
+  it('redacta la alerta solo cuando corresponde', () => {
+    const base = { patente: 'DRXR59', proximaKm: 119_500 };
+    expect(textoAlertaMantencion({ ...base, estado: 'PROXIMA', faltanKm: 320 })).toBe(
+      'DRXR59: faltan 320 km para su mantención programada (a los 119.500 km).',
+    );
+    expect(textoAlertaMantencion({ ...base, estado: 'VENCIDA', faltanKm: -1200 })).toBe(
+      'DRXR59: mantención programada vencida, se pasó por 1.200 km (tocaba a los 119.500 km).',
+    );
+    expect(textoAlertaMantencion({ ...base, estado: 'AL_DIA', faltanKm: 9000 })).toBeNull();
+    expect(
+      textoAlertaMantencion({ patente: 'X', estado: 'SIN_REGISTRO', faltanKm: null, proximaKm: null }),
+    ).toBeNull();
   });
 });

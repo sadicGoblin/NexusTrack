@@ -9,4 +9,5 @@ export type * from './contratos.js';
 export * from './cuenta.js';
 export * from './informes.js';
 export * from './adjuntos.js';
+export * from './taller.js';
 export type * from './recorrido.js';

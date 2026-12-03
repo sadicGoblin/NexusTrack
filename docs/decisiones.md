@@ -324,3 +324,53 @@ tocaron. Por eso las migraciones de esta tanda no convierten datos antiguos más
   no lleva el token (y la web y la API están en dominios distintos).
 - Cada alta, reemplazo o baja queda en la auditoría del conductor o del móvil.
 - La app móvil no muestra aún los adjuntos ni los documentos nuevos.
+
+## 22. Taller de mantención
+
+Pedido el 03-12-2026 con el documento «Módulo de mantención de equipos» y la foto de una orden de
+trabajo en papel. **No se tuvo a la vista la planilla Excel del taller** (la de octubre que cita
+el documento): lo que sigue sale de la descripción de sus columnas y hay que contrastarlo con ella.
+
+- **Una fila de la planilla = un registro `TrabajoTaller`.** No hay cabecera de OT con líneas: el
+  documento dice que un servicio de dos días «se ingresa de nuevo con el mismo N° de OT», así que
+  el N° de OT es un dato que agrupa, opcional y no único. El «historial de la OT» es la búsqueda
+  por ese número. Si la planilla muestra que una OT tiene datos propios (por ejemplo, varios
+  equipos o repuestos), el paso siguiente es separar cabecera y jornadas.
+- **Origen** (`FLOTA`, `EXTERNO`, `TALLER`) decide qué lleva el registro: un móvil, una patente
+  libre con su tipo o un concepto del catálogo `CONCEPTO_TALLER`. Un CHECK en la base impide
+  combinaciones mezcladas. Centro de costo, equipo y cliente **se derivan**, no se digitan: la
+  patente o TALLER; el tipo del móvil o el concepto; la empresa del móvil si es de categoría
+  SOCIO y EXTERNO en cualquier otro caso (las dos socias son justamente los dos clientes que
+  nombra el documento). Los registros TALLER quedan sin cliente.
+- **Responsable** es texto: se propone el conductor de la asignación vigente (del camión o del
+  remolque) y queda editable, como pidió el documento.
+- **Horas**: `horas` guarda el decimal; la duración (8:30) se formatea al mostrar. La salida debe
+  ser posterior al ingreso del mismo día; un turno que cruza la medianoche va en dos registros.
+- **Mecánicos y tipos de servicio** son catálogos (`MECANICO`, `TIPO_SERVICIO_TALLER`) que parten
+  vacíos y son opcionales en el registro, hasta cargarlos desde la planilla. Status es un enum
+  fijo (Pendiente, En proceso, Finalizado).
+- **Mantención programada**: no es un tipo de servicio sino una marca (`mantencionProgramada`) en
+  el registro, que exige kilometraje y que el equipo sea un camión. Se calcula solo para camiones
+  activos de empresas SOCIO: próxima = kilometraje de la última marcada + intervalo según el año
+  (parámetros `MANTENCION_*`; sin año, el intervalo corto). El kilometraje actual es la lectura
+  de fecha más reciente entre vales de combustible emitidos y registros del taller (a igual
+  fecha, el vale), como pidió el documento («el que pone quien carga combustible»). Sin una
+  mantención marcada el estado es «Sin registro»: no se supone un punto de partida.
+- **Alertas**: recuadro en Inicio (vencidas y próximas), página de mantenciones y aviso fijo al
+  guardar un vale de combustible que deja al camión dentro del margen. No hay correo ni
+  notificación al teléfono.
+- Permiso `editarTaller` (Administrador y Operaciones); no se creó un perfil propio del taller.
+  Eliminar es del Administrador y deja copia en Auditoría. Un móvil con registros de taller no se
+  puede eliminar (se desactiva).
+- Las pruebas de integración ahora corren en orden alfabético fijo (`vitest.config.e2e.ts`):
+  comparten la base y Vitest las reordenaba según la corrida anterior.
+
+## 23. Favoritos en la barra superior
+
+- Accesos directos a pantallas del menú, elegidos por cada usuario con una estrella (junto al
+  nombre de la pantalla abierta o al pasar por una opción del menú lateral).
+- Se guardan en el navegador (`nt-favoritos-<id de usuario>`), como el resto de las preferencias
+  de la interfaz: no viajan a otro computador. Guardarlos en la base sería el paso siguiente.
+- Solo se muestran las pantallas que el perfil puede ver. En pantallas angostas quedan como íconos.
+- El menú contraído ya no muestra barra de desplazamiento (ocupaba un cuarto de su ancho); el
+  expandido usa una fina que aparece al pasar el mouse.

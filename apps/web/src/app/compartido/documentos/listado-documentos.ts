@@ -27,6 +27,8 @@ export interface ConfigListado {
   estados: Estado[];
   /** Texto del botón sin filtro: "Todas" o "Todos". */
   todos: string;
+  /** Fila de totales de la grilla (por campo), calculada sobre las filas visibles. */
+  totales?: (filas: any[]) => Record<string, unknown>;
 }
 
 const TODOS = 'TODOS';
@@ -69,6 +71,7 @@ const TODOS = 'TODOS';
       [subtitulo]="subtitulo()"
       [cargando]="cargando()"
       [claveEstado]="config().claveEstado"
+      [totales]="config().totales ?? null"
       (seleccionar)="abrir($event)"
     />
   `,

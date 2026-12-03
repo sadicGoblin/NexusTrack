@@ -73,6 +73,29 @@ const PARAMETROS: { clave: string; valor: string; descripcion: string }[] = [
     valor: '30',
     descripcion: 'Días de anticipación para alertar vencimientos de documentos de móviles y licencias.',
   },
+  {
+    clave: 'MANTENCION_ANIO_CORTE',
+    valor: '2022',
+    descripcion:
+      'Mantención programada: los camiones de este año en adelante usan el intervalo largo de kilómetros.',
+  },
+  {
+    clave: 'MANTENCION_KM_ANTERIORES',
+    valor: '19500',
+    descripcion:
+      'Mantención programada: kilómetros entre mantenciones de los camiones anteriores al año de corte.',
+  },
+  {
+    clave: 'MANTENCION_KM_DESDE_CORTE',
+    valor: '39500',
+    descripcion:
+      'Mantención programada: kilómetros entre mantenciones de los camiones del año de corte en adelante.',
+  },
+  {
+    clave: 'MANTENCION_KM_ALERTA',
+    valor: '500',
+    descripcion: 'Mantención programada: kilómetros de anticipación con que se muestra la alerta.',
+  },
 ];
 
 // ───────────────────────────── Carga ─────────────────────────────
@@ -82,8 +105,10 @@ async function siguienteCodigo(tipo: 'PACKING' | 'RUTA_TARIFA', prefijo: string)
   return `${prefijo}-${String(sec.ultimo).padStart(3, '0')}`;
 }
 
+const CONCEPTOS_TALLER = ['LICENCIA MEDICA', 'PERMISO', 'FESTIVO', 'SERVICIOS GENERALES', 'VACACIONES'];
+
 async function cargarCatalogos(ws: ExcelJS.Worksheet) {
-  const porTitulo = new Map(CATALOGOS.map((c) => [c.tituloExcel, c.tipo]));
+  const porTitulo = new Map(CATALOGOS.filter((c) => c.tituloExcel).map((c) => [c.tituloExcel, c.tipo]));
   const valores = new Map<TipoCatalogo, string[]>();
   for (const col of [2, 4, 6, 8]) {
     let actual: TipoCatalogo | null = null;
@@ -100,6 +125,8 @@ async function cargarCatalogos(ws: ExcelJS.Worksheet) {
     }
   }
   for (const meta of CATALOGOS) {
+    // Los catálogos del taller no vienen en la planilla: los crea su migración.
+    if (!meta.tituloExcel) continue;
     const lista = valores.get(meta.tipo);
     if (!lista?.length) {
       avisar(`Catálogo ${meta.tituloExcel}: no se encontró en la hoja BaseDatos.`);
@@ -113,6 +140,14 @@ async function cargarCatalogos(ws: ExcelJS.Worksheet) {
         create: { tipo: meta.tipo, valor, orden: i + 1, codigo },
       });
     }
+  }
+  // Los conceptos del taller que no son trabajo mecánico (los mismos de su migración).
+  for (const [i, valor] of CONCEPTOS_TALLER.entries()) {
+    await prisma.catalogoItem.upsert({
+      where: { tipo_valor: { tipo: 'CONCEPTO_TALLER', valor } },
+      update: {},
+      create: { tipo: 'CONCEPTO_TALLER', valor, orden: i + 1 },
+    });
   }
   return [...valores.values()].reduce((s, l) => s + l.length, 0);
 }

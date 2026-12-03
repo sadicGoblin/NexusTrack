@@ -20,7 +20,7 @@ describe('Datos iniciales y mantenedores', () => {
   afterAll(() => app.close());
 
   it('carga los datos de la planilla', async () => {
-    expect((await c.get('/catalogos').expect(200)).body).toHaveLength(126);
+    expect((await c.get('/catalogos').expect(200)).body).toHaveLength(131);
     expect((await c.get('/empresas').expect(200)).body).toHaveLength(10);
     expect((await c.get('/clientes').expect(200)).body).toHaveLength(2);
     expect((await c.get('/moviles').expect(200)).body).toHaveLength(5);

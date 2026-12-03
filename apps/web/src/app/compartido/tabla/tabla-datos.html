@@ -208,7 +208,7 @@
               {{ v | numero }}
             }
             @case ('decimal') {
-              {{ v | numero: 1 }}
+              {{ v | numero: c.decimales ?? 1 }}
             }
             @case ('porcentaje') {
               {{ v | porcentaje }}
@@ -225,6 +225,11 @@
             }
             @case ('estado') {
               <nt-estado [estado]="v" />
+            }
+            @case ('etiqueta') {
+              @if (v) {
+                <p-tag [value]="v" [severity]="c.severidad?.(v) ?? 'secondary'" [rounded]="true" />
+              }
             }
             @default {
               {{ v }}
@@ -264,7 +269,7 @@
                     {{ $any(v) | pesos }}
                   }
                   @case ('decimal') {
-                    {{ $any(v) | numero: 1 }}
+                    {{ $any(v) | numero: c.decimales ?? 1 }}
                   }
                   @case ('porcentaje') {
                     {{ $any(v) | porcentaje }}

@@ -152,6 +152,25 @@ export class AuditoriaController {
         }),
         (x) => x.valor,
       ),
+    TrabajoTaller: async (ids) =>
+      mapa(
+        await this.prisma.trabajoTaller.findMany({
+          where: { id: { in: ids } },
+          select: {
+            id: true,
+            numeroOt: true,
+            patenteExterna: true,
+            movil: { select: { patente: true } },
+          },
+        }),
+        (x) =>
+          [
+            x.movil?.patente ?? x.patenteExterna ?? 'TALLER',
+            x.numeroOt ? `OT ${x.numeroOt}` : null,
+          ]
+            .filter(Boolean)
+            .join(' · '),
+      ),
     Usuario: async (ids) =>
       mapa(
         await this.prisma.usuario.findMany({

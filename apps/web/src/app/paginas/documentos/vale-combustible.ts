@@ -309,6 +309,15 @@ export class ValeCombustible {
         summary: d ? 'Cambios guardados' : 'Vale de combustible emitido',
         detail: `N° ${String(res.numero).padStart(6, '0')}`,
       });
+      if (res.alertaMantencion) {
+        // Queda a la vista hasta que se cierre: quien carga combustible es quien avisa al taller.
+        this.mensajes.add({
+          severity: 'warn',
+          summary: 'Mantención programada',
+          detail: res.alertaMantencion,
+          sticky: true,
+        });
+      }
       if (d) {
         this.dto.set(res);
         this.construir();

@@ -11,6 +11,7 @@ import type {
   EstadoDocumento,
   TipoRendicion,
 } from './enums.js';
+import type { AlertasMantencionDto } from './taller.js';
 
 type Fecha = string;
 type Nullable<T> = T | null;
@@ -608,6 +609,8 @@ export interface ValeCombustibleDto extends Required<ValeCombustibleInput> {
   id: number;
   numero: number;
   estado: EstadoDocumento;
+  /** Solo al guardar: aviso si el camión está por cumplir o pasó su mantención programada. */
+  alertaMantencion?: Nullable<string>;
   sitioEntrega: string;
   formaPago: Nullable<string>;
   tipoDocumento: Nullable<string>;
@@ -821,6 +824,7 @@ export interface InicioDto {
     hojaRuta: Nullable<number>;
   }[];
   vencimientos: VencimientoDto[];
+  mantenciones: AlertasMantencionDto;
 }
 
 export type FormatoExportacion = 'pdf' | 'xlsx';

@@ -30,6 +30,7 @@ const ENTIDADES: Record<string, string> = {
   CatalogoItem: 'Catálogo',
   Usuario: 'Usuario',
   Parametro: 'Parámetro',
+  TrabajoTaller: 'Trabajo de taller',
 };
 
 const ACCIONES: Record<string, string> = {
@@ -48,6 +49,7 @@ const RUTAS: Record<string, string> = {
   ValeCombustible: '/operacion/vales-combustible',
   Rendicion: '/operacion/rendiciones',
   AvisoRecepcion: '/operacion/avisos-recepcion',
+  TrabajoTaller: '/taller/trabajos',
 };
 
 /** Nombres de campo que no salen bien solo separando las palabras. */
@@ -66,6 +68,12 @@ const CAMPOS: Record<string, string> = {
   numeroDocumento: 'N° documento',
   numeroCuenta: 'N° cuenta',
   numeroLicencia: 'N° licencia',
+  numeroOt: 'N° OT',
+  patenteExterna: 'Patente externa',
+  mantencionProgramada: 'Mantención programada',
+  fechaEntrega: 'Fecha de entrega',
+  horaIngreso: 'Hora de ingreso',
+  horaSalida: 'Hora de salida',
   numeroSerie: 'N° serie',
   vencLicencia: 'Vencimiento licencia',
   vencRevisionTecnica: 'Vencimiento revisión técnica',

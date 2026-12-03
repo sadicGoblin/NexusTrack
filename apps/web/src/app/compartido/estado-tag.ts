@@ -11,6 +11,9 @@ const SEVERIDAD: Record<Estado, 'success' | 'info' | 'warn' | 'danger' | 'second
     EMITIDO: 'success',
     ANULADA: 'danger',
     ANULADO: 'danger',
+    PENDIENTE: 'secondary',
+    EN_PROCESO: 'warn',
+    FINALIZADO: 'success',
   };
 
 /** Etiqueta de color para el estado de un documento. */

@@ -43,6 +43,22 @@ enum TipoCatalogo {
   FORMA_PAGO
   TIPO_DOCUMENTO
   ITEM_GASTO
+  MECANICO
+  TIPO_SERVICIO_TALLER
+  CONCEPTO_TALLER
+}
+
+/// Qué registra un trabajo de taller: un equipo de Móviles, uno de terceros o algo no mecánico.
+enum OrigenTrabajoTaller {
+  FLOTA
+  EXTERNO
+  TALLER
+}
+
+enum EstadoTrabajoTaller {
+  PENDIENTE
+  EN_PROCESO
+  FINALIZADO
 }
 
 enum TipoConductor {
@@ -192,6 +208,10 @@ model CatalogoItem {
   rendicionesDestino       Rendicion[]       @relation("RendicionDestino")
   gastosTipoDocumento      RendicionGasto[]  @relation("GastoTipoDocumento")
   gastosItem               RendicionGasto[]  @relation("GastoItem")
+  tallerTipoExterno        TrabajoTaller[]   @relation("TallerTipoExterno")
+  tallerConcepto           TrabajoTaller[]   @relation("TallerConcepto")
+  tallerMecanico           TrabajoTaller[]   @relation("TallerMecanico")
+  tallerTipoServicio       TrabajoTaller[]   @relation("TallerTipoServicio")
 
   @@unique([tipo, valor])
   @@index([tipo, orden])
@@ -293,6 +313,7 @@ model Movil {
   combustibleRemolque    ValeCombustible[] @relation("CombustibleRemolque")
   estadiasCamion         Rendicion[]       @relation("EstadiaCamion")
   estadiasRemolque       Rendicion[]       @relation("EstadiaRemolque")
+  trabajosTaller         TrabajoTaller[]
 }
 
 model Conductor {
@@ -728,6 +749,53 @@ model AvisoRecepcion {
 /// Posiciones de los camiones del grupo de fm-track, capturadas cada minuto (y las que se piden
 /// al GPS para completar un recorrido). Alimentan el recorrido de las rendiciones sin consultar
 /// fm-track cada vez. Se borran pasados GPS_RETENCION_DIAS.
+/// Fila de la planilla del taller de mantención: un ingreso de un equipo en un día (un trabajo
+/// de varios días lleva un registro por día con el mismo N° de OT) o un registro que no es
+/// trabajo mecánico (licencia, permiso, festivo, servicios generales).
+model TrabajoTaller {
+  id                   Int                 @id @default(autoincrement())
+  /// Fecha en que ingresa a taller.
+  fecha                DateTime            @db.Date
+  /// N° de la orden de trabajo en papel; hay trabajos sin OT.
+  numeroOt             Int?
+  origen               OrigenTrabajoTaller
+  movilId              Int?
+  movil                Movil?              @relation(fields: [movilId], references: [id], onDelete: Restrict)
+  /// Patente de un equipo de terceros que no está en Móviles.
+  patenteExterna       String?
+  tipoExternoId        Int?
+  tipoExterno          CatalogoItem?       @relation("TallerTipoExterno", fields: [tipoExternoId], references: [id])
+  /// Qué se registra cuando no es trabajo mecánico.
+  conceptoId           Int?
+  concepto             CatalogoItem?       @relation("TallerConcepto", fields: [conceptoId], references: [id])
+  /// Conductor a cargo del equipo; se propone el de la asignación vigente y se puede cambiar.
+  responsable          String?
+  /// Odómetro al momento de la mantención, en km.
+  kilometraje          Int?
+  mecanicoId           Int?
+  mecanico             CatalogoItem?       @relation("TallerMecanico", fields: [mecanicoId], references: [id])
+  horaIngreso          String?
+  horaSalida           String?
+  /// Horas entre ingreso y salida, como decimal.
+  horas                Float?
+  /// Fecha real de entrega del trabajo.
+  fechaEntrega         DateTime?           @db.Date
+  tipoServicioId       Int?
+  tipoServicio         CatalogoItem?       @relation("TallerTipoServicio", fields: [tipoServicioId], references: [id])
+  detalle              String?
+  estado               EstadoTrabajoTaller @default(EN_PROCESO)
+  /// Mantención programada por kilometraje: desde este kilometraje se cuenta la siguiente.
+  mantencionProgramada Boolean             @default(false)
+  creadoEn             DateTime            @default(now())
+  actualizadoEn        DateTime            @updatedAt
+  creadoPorId          Int?
+  actualizadoPorId     Int?
+
+  @@index([fecha])
+  @@index([movilId, fecha])
+  @@index([numeroOt])
+}
+
 model PosicionGps {
   /// Id del vehículo en fm-track.
   vehiculoId String

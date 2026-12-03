@@ -23,6 +23,15 @@ const GRUPOS: { titulo: string; claves: string[] }[] = [
     titulo: 'Valores por defecto',
     claves: ['VALOR_LITRO_COMBUSTIBLE', 'CONCEPTO_VALE_DINERO', 'DIAS_ALERTA_VENCIMIENTO'],
   },
+  {
+    titulo: 'Mantención programada de camiones (por kilometraje)',
+    claves: [
+      'MANTENCION_ANIO_CORTE',
+      'MANTENCION_KM_ANTERIORES',
+      'MANTENCION_KM_DESDE_CORTE',
+      'MANTENCION_KM_ALERTA',
+    ],
+  },
 ];
 
 @Component({

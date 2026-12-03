@@ -1,6 +1,7 @@
 /**
  * Enumeraciones del dominio. Los valores coinciden con los enums de prisma/schema.prisma.
  */
+import type { EstadoTrabajoTaller } from './taller.js';
 
 export const Rol = {
   ADMIN: 'ADMIN',
@@ -44,7 +45,7 @@ export const EstadoDocumento = {
 } as const;
 export type EstadoDocumento = (typeof EstadoDocumento)[keyof typeof EstadoDocumento];
 
-export type Estado = EstadoOrdenRetiro | EstadoOrdenCarga | EstadoDocumento;
+export type Estado = EstadoOrdenRetiro | EstadoOrdenCarga | EstadoDocumento | EstadoTrabajoTaller;
 
 /** Rendición de un flete (con orden de carga) o de una estadía; comparten correlativo. */
 export const TipoRendicion = {
@@ -69,6 +70,9 @@ export const ESTADO_ETIQUETA: Record<Estado, string> = {
   RENDIDA: 'Rendida',
   EMITIDO: 'Emitido',
   ANULADO: 'Anulado',
+  PENDIENTE: 'Pendiente',
+  EN_PROCESO: 'En proceso',
+  FINALIZADO: 'Finalizado',
 };
 
 /** Estados en que una orden de retiro admite documentos hijos ("activa"). */

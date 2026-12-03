@@ -17,6 +17,8 @@ export const PERMISOS = {
   editarOperacion: ['ADMIN', 'OPERACIONES'],
   /** Vales de dinero, vales de combustible y rendiciones. */
   editarFinanzas: ['ADMIN', 'OPERACIONES', 'FINANZAS'],
+  /** Trabajos del taller de mantención. */
+  editarTaller: ['ADMIN', 'OPERACIONES'],
   /** Anular cualquier documento. */
   anular: ['ADMIN'],
   /** Corregir documentos cerrados: órdenes de retiro cerradas y órdenes de carga rendidas. */

@@ -33,6 +33,8 @@ Haga clic en una fila para abrir el registro.
 
 Los grupos del menú (Operación, Informes, Mantenedores, Administración) se abren y cierran con un clic en su título; cada navegador recuerda cómo los dejó. Mantenedores y Administración parten cerrados, y el grupo de la pantalla en que está se muestra siempre. **Abrir todo** / **Cerrar todo**, sobre los grupos, los despliega o pliega de una vez. Con el menú contraído (solo íconos) se ven todos.
 
+**Favoritos**: las pantallas que más usa pueden quedar como accesos directos en la barra superior, para no depender del menú lateral (sirve sobre todo con el menú contraído). Se agregan con la **estrella** que está junto al nombre de la pantalla abierta, o con la estrella que aparece al pasar el mouse por cada opción del menú; la misma estrella los quita. Quedan en el orden en que se agregan. Cada usuario tiene los suyos y se recuerdan en ese navegador (en otro computador hay que marcarlos de nuevo).
+
 ## Trazabilidad
 
 **Trazabilidad** (bajo Inicio) muestra el historial GPS de cualquier unidad del grupo de camiones: elija la unidad y el período (**Hoy**, **Ayer**, **24 h**, **48 h**, **7 días**, **30 días** o **Entre fechas**, hasta 31 días por vez). Se ven la ruta en el mapa, la distancia, el tiempo en movimiento y detenido, la velocidad y la lista de viajes y paradas; haga clic en una para verla en el mapa. El botón de actualizar trae lo último. La aplicación guarda las posiciones cada minuto y conserva al menos 40 días.
@@ -167,6 +169,42 @@ Haga clic en un flete para abrir su rendición (o su orden de carga si aún no s
 
 **Informes → Órdenes por facturar**: órdenes de carga con guías del período (por fecha de carga), estén o no rendidas. Sin cliente elegido muestra el total a facturar de cada cliente; haga clic en uno (o elíjalo arriba) para ver el detalle con su razón social, RUT y período, y descargue el **informe** en PDF o Excel para facturar. Las guías de una orden con la misma tarifa van en una línea, con sus números separados por guion.
 
+## Taller de mantención
+
+Reemplaza la planilla Excel del taller. Está en el grupo **Taller** del menú.
+
+### Trabajos de taller
+
+Es la planilla: **un registro por cada ingreso a taller**, con las mismas columnas del Excel (fecha, kilometraje, N° OT, centro de costo, equipo, cliente, responsable, mecánico, hora de ingreso y de salida, total y cantidad de horas, fecha real de entrega, tipo de servicio, detalle y status). Se filtra por fecha de ingreso y por status (Pendiente, En proceso, Finalizado), y al pie suma las horas de lo que se ve.
+
+En **Nuevo trabajo**, lo primero es **qué se registra**:
+
+- **Equipo registrado en Móviles**: se elige la patente. El **centro de costo** es la patente, el **tipo de equipo** sale del móvil y el **cliente** es la empresa socia dueña (cualquier otro dueño es **EXTERNO**). El **responsable** se propone con el conductor asignado al equipo y se puede cambiar.
+- **Equipo externo**: uno que no está en Móviles. Se escribe la patente y su tipo; el cliente es EXTERNO.
+- **Taller**: lo que no es trabajo mecánico (**licencia médica, permiso, festivo, servicios generales, vacaciones**). Centro de costo **TALLER**, sin N° de OT ni equipo.
+
+El **N° de OT** es el de la orden de trabajo en papel y es opcional: hay trabajos sin OT. Las **horas** se calculan solas (salida menos ingreso), como duración (8:30) y como número (8,50).
+
+**Un trabajo que dura más de un día** se registra con un ingreso por día, todos con el mismo N° de OT: en el registro del primer día, **Nuevo ingreso (otro día)** copia sus datos con la fecha de hoy para completar las horas. Para ver todos los ingresos de una OT, busque su número en la grilla.
+
+Los **mecánicos** y los **tipos de servicio** se cargan en Administración → Catálogos (*Taller: mecánicos* y *Taller: tipos de servicio*); los conceptos que no son trabajo mecánico están en *Taller: conceptos sin trabajo mecánico*.
+
+### Mantenciones programadas
+
+Lista los **camiones de las empresas socias** con su kilometraje actual, la última mantención programada y cuánto falta para la siguiente. La mantención toca cada **19.500 km** en los camiones de año anterior a 2022 y cada **39.500 km** desde 2022 (un camión sin año en su ficha usa 19.500).
+
+- El **kilometraje actual** es el último anotado en un **vale de combustible** (campo *Kilometraje camión*) o, si es más reciente, el anotado en el taller.
+- Para que el sistema empiece a contar, registre la mantención en **Trabajos de taller** con su **kilometraje** y marque **Es la mantención programada**. La siguiente se cuenta desde ese kilometraje.
+- Estados: **Al día**, **Próxima** (faltan 500 km o menos), **Vencida** (ya se pasó) y **Sin registro** (aún no se anota ninguna mantención programada).
+
+**Alertas**: los camiones con la mantención próxima o vencida aparecen en **Inicio**, en el recuadro *Mantenciones programadas por kilometraje*. Además, al guardar un vale de combustible cuyo kilometraje deja al camión a 500 km o menos (o pasado), aparece un aviso que queda en pantalla hasta cerrarlo.
+
+Los kilómetros de cada intervalo, el año de corte y la anticipación del aviso se cambian en Administración → Parámetros.
+
+### Historial por equipo
+
+Se elige una unidad (o se llega con un clic desde Mantenciones programadas o desde una alerta) y muestra **todas sus órdenes de trabajo**, su mantención programada y las **lecturas de kilometraje** con que se calcula, cada una con su origen (vale de combustible o taller). Desde ahí se registra un trabajo nuevo o la mantención programada de ese equipo.
+
 ## Documentos: PDF, Excel y anulación
 
 - Cada documento tiene botones **PDF** y **Excel** para descargarlo.
@@ -185,7 +223,7 @@ Haga clic en un flete para abrir su rendición (o su orden de carga si aún no s
 | Perfil | Puede |
 |---|---|
 | Administrador | Todo, incluidos usuarios, catálogos, parámetros, auditoría, anulaciones, eliminaciones y corrección de documentos cerrados |
-| Operaciones | Mantenedores, órdenes de retiro y de carga, vales y rendiciones |
+| Operaciones | Mantenedores, órdenes de retiro y de carga, vales, rendiciones y trabajos de taller |
 | Finanzas | Tarifas, vales de dinero y combustible, rendiciones |
 | Solo lectura | Consultar y exportar |
 

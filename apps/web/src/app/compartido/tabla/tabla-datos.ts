@@ -20,6 +20,7 @@ import { InputIcon } from 'primeng/inputicon';
 import { InputText } from 'primeng/inputtext';
 import { MultiSelect } from 'primeng/multiselect';
 import { Table, TableModule } from 'primeng/table';
+import { Tag } from 'primeng/tag';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { Tooltip } from 'primeng/tooltip';
 import {
@@ -52,6 +53,7 @@ export type TipoCelda =
   | 'porcentaje'
   | 'booleano'
   | 'estado'
+  | 'etiqueta'
   | 'correlativo';
 export type TipoFiltro = 'texto' | 'lista' | 'numero' | 'fecha' | 'booleano';
 
@@ -66,7 +68,13 @@ export interface ColumnaTabla {
   oculta?: boolean;
   /** Para fechas de vencimiento: colorea vencidas y próximas a vencer. */
   alertaVencimiento?: boolean;
+  /** Decimales de una columna 'decimal' (por defecto 1). */
+  decimales?: number;
+  /** Color de una columna 'etiqueta' según su texto. */
+  severidad?: (valor: string) => SeveridadEtiqueta;
 }
+
+export type SeveridadEtiqueta = 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast';
 
 /** Prefijos de los campos auxiliares que la tabla agrega para buscar y filtrar fechas y estados. */
 const TXT = '__t_';
@@ -83,7 +91,7 @@ const filtroPorDefecto = (c: ColumnaTabla): TipoFiltro | false =>
       ? 'fecha'
       : c.tipo === 'booleano'
         ? 'booleano'
-        : c.tipo === 'estado'
+        : c.tipo === 'estado' || c.tipo === 'etiqueta'
           ? 'lista'
           : c.tipo && ['pesos', 'numero', 'decimal', 'porcentaje', 'correlativo'].includes(c.tipo)
             ? 'numero'
@@ -107,6 +115,7 @@ const filtroPorDefecto = (c: ColumnaTabla): TipoFiltro | false =>
     MultiSelect,
     ToggleSwitch,
     Tooltip,
+    Tag,
     EstadoTag,
     Cargando,
     CampoFecha,
@@ -327,11 +336,11 @@ export class TablaDatos {
       campo: c.campo,
       titulo: c.titulo,
       tipo:
-        c.tipo === 'estado' || c.tipo === 'correlativo'
-          ? c.tipo === 'correlativo'
-            ? 'numero'
-            : 'texto'
-          : c.tipo,
+        c.tipo === 'correlativo'
+          ? 'numero'
+          : c.tipo === 'estado' || c.tipo === 'etiqueta'
+            ? 'texto'
+            : c.tipo,
     }));
     const planas = filas.map((f) =>
       Object.fromEntries(

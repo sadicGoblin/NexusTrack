@@ -53,6 +53,18 @@ export const MENU: GrupoMenu[] = [
     ],
   },
   {
+    titulo: 'Taller',
+    items: [
+      { etiqueta: 'Trabajos de taller', icono: 'pi pi-wrench', ruta: '/taller/trabajos' },
+      {
+        etiqueta: 'Mantenciones programadas',
+        icono: 'pi pi-bell',
+        ruta: '/taller/mantenciones',
+      },
+      { etiqueta: 'Historial por equipo', icono: 'pi pi-history', ruta: '/taller/equipos' },
+    ],
+  },
+  {
     titulo: 'Informes',
     items: [
       {

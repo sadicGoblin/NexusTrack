@@ -31,6 +31,10 @@ export const routes: Routes = [
           import('./paginas/trazabilidad/trazabilidad').then((m) => m.Trazabilidad),
       },
       {
+        path: 'taller',
+        loadChildren: () => import('./paginas/taller/taller.routes').then((m) => m.rutasTaller),
+      },
+      {
         path: 'informes',
         loadChildren: () =>
           import('./paginas/informes/informes.routes').then((m) => m.rutasInformes),

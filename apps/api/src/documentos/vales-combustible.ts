@@ -43,6 +43,7 @@ import { SecuenciasService } from '../comun/secuencias.service.js';
 import { PrismaService, type Tx } from '../prisma/prisma.service.js';
 import { aArchivo, ExportacionService } from '../exportacion/exportacion.js';
 import type { Prisma, ValeCombustible } from '../generated/prisma/client.js';
+import { alertaMantencion } from '../taller/mantenciones.js';
 import {
   aResumenRetiro,
   etiquetaEstado,
@@ -265,8 +266,18 @@ export class ValesCombustibleService {
         usuarioId: u.id,
         cambios: this.auditoria.instantanea(v),
       });
-      return aDto(v);
+      return {
+        ...aDto(v),
+        alertaMantencion: await this.alerta(tx, v),
+      };
     });
+  }
+
+  /** Con kilometraje, avisa si el camión está por cumplir o pasó su mantención programada. */
+  private alerta(tx: Tx, v: ValeCombustible): Promise<string | null> {
+    return v.kilometraje === null
+      ? Promise.resolve(null)
+      : alertaMantencion(tx, v.camionId);
   }
 
   async actualizar(
@@ -296,7 +307,14 @@ export class ValesCombustibleService {
         usuarioId: u.id,
         cambios: this.auditoria.diferencias(antes, v),
       });
-      return aDto(v);
+      return {
+        ...aDto(v),
+        // Solo si cambió el kilometraje o el camión: no repetir el aviso en cada edición.
+        alertaMantencion:
+          v.kilometraje !== antes.kilometraje || v.camionId !== antes.camionId
+            ? await this.alerta(tx, v)
+            : null,
+      };
     });
   }
 

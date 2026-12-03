@@ -11,6 +11,7 @@ import {
 import { aFecha, aIso } from '../comun/fechas.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { aResumenRetiro, includeRetiro } from '../documentos/retiro.mapper.js';
+import { mantencionesProgramadas } from '../taller/mantenciones.js';
 
 @Injectable()
 export class InicioService {
@@ -43,6 +44,7 @@ export class InicioService {
       rutas,
       moviles,
       conductores,
+      mantenciones,
     ] = await Promise.all([
       this.prisma.ordenRetiro.count({
         where: { estado: { in: ['ABIERTA', 'CON_CARGA'] } },
@@ -95,6 +97,7 @@ export class InicioService {
       this.prisma.conductor.findMany({
         where: { activo: true, vencLicencia: { lte: limite } },
       }),
+      mantencionesProgramadas(this.prisma),
     ]);
 
     const vencimientos: VencimientoDto[] = [];
@@ -148,6 +151,10 @@ export class InicioService {
         '/mantenedores/conductores',
       );
     vencimientos.sort((a, b) => a.dias - b.dias);
+    // Camiones con la mantención programada vencida o próxima, del más urgente al menos.
+    const porMantener = mantenciones
+      .filter((m) => m.estado === 'VENCIDA' || m.estado === 'PROXIMA')
+      .sort((a, b) => (a.faltanKm ?? 0) - (b.faltanKm ?? 0));
 
     return {
       hoy,
@@ -175,6 +182,11 @@ export class InicioService {
         hojaRuta: o.hojaRuta,
       })),
       vencimientos,
+      mantenciones: {
+        vencidas: porMantener.filter((m) => m.estado === 'VENCIDA').length,
+        proximas: porMantener.filter((m) => m.estado === 'PROXIMA').length,
+        camiones: porMantener,
+      },
     };
   }
 }

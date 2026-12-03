@@ -1,5 +1,6 @@
 /**
- * Metadatos de las 14 listas maestras (hoja BaseDatos de la planilla original).
+ * Metadatos de las listas maestras: las 14 de la hoja BaseDatos de la planilla original y las
+ * del taller de mantención.
  */
 
 export const TipoCatalogo = {
@@ -17,13 +18,16 @@ export const TipoCatalogo = {
   FORMA_PAGO: 'FORMA_PAGO',
   TIPO_DOCUMENTO: 'TIPO_DOCUMENTO',
   ITEM_GASTO: 'ITEM_GASTO',
+  MECANICO: 'MECANICO',
+  TIPO_SERVICIO_TALLER: 'TIPO_SERVICIO_TALLER',
+  CONCEPTO_TALLER: 'CONCEPTO_TALLER',
 } as const;
 export type TipoCatalogo = (typeof TipoCatalogo)[keyof typeof TipoCatalogo];
 
 export interface CatalogoMeta {
   tipo: TipoCatalogo;
   titulo: string;
-  /** Título de la columna en la hoja BaseDatos del Excel original. */
+  /** Título de la columna en la hoja BaseDatos del Excel original; vacío si no viene de ahí. */
   tituloExcel: string;
   /** Si es true, los valores tienen un código fijo que usa la lógica y no se pueden crear nuevos. */
   sistema: boolean;
@@ -64,6 +68,19 @@ export const CATALOGOS: readonly CatalogoMeta[] = [
   { tipo: 'FORMA_PAGO', titulo: 'Formas de pago', tituloExcel: 'FORMAS PAGO', sistema: false },
   { tipo: 'TIPO_DOCUMENTO', titulo: 'Tipos de documento', tituloExcel: 'TIPOS DE DOCUMENTO', sistema: false },
   { tipo: 'ITEM_GASTO', titulo: 'Ítems de gasto', tituloExcel: 'ITEMS GASTO', sistema: false },
+  { tipo: 'MECANICO', titulo: 'Taller: mecánicos', tituloExcel: '', sistema: false },
+  {
+    tipo: 'TIPO_SERVICIO_TALLER',
+    titulo: 'Taller: tipos de servicio',
+    tituloExcel: '',
+    sistema: false,
+  },
+  {
+    tipo: 'CONCEPTO_TALLER',
+    titulo: 'Taller: conceptos sin trabajo mecánico',
+    tituloExcel: '',
+    sistema: false,
+  },
 ];
 
 export function catalogoMeta(tipo: TipoCatalogo): CatalogoMeta {

@@ -130,6 +130,39 @@
       }
     </section>
 
+    @if (d.mantenciones.camiones.length) {
+      <section class="nt-tarjeta ancho" id="alertas-mantencion">
+        <div class="nt-tarjeta-titulo">
+          <h2>Mantenciones programadas por kilometraje</h2>
+          <a routerLink="/taller/mantenciones">Ver todos los camiones</a>
+        </div>
+        @for (m of d.mantenciones.camiones; track m.movilId) {
+          <div class="fila">
+            <p-tag
+              [value]="m.estado === 'VENCIDA' ? 'Vencida' : 'Próxima'"
+              [severity]="m.estado === 'VENCIDA' ? 'danger' : 'warn'"
+              class="etiqueta-dias"
+            />
+            <div class="detalle">
+              <strong>{{ m.alerta }}</strong>
+              <span
+                >{{ m.empresa }}{{ m.responsable ? ' · ' + m.responsable : '' }} · Km actual
+                {{ m.kmActual | numero }} ({{ m.fechaKmActual | fecha }})</span
+              >
+            </div>
+            <p-button
+              label="Historial"
+              icon="pi pi-arrow-right"
+              iconPos="right"
+              size="small"
+              [text]="true"
+              [routerLink]="['/taller/equipos', m.movilId]"
+            />
+          </div>
+        }
+      </section>
+    }
+
     <section class="nt-tarjeta ancho">
       <div class="nt-tarjeta-titulo">
         <h2>Vencimientos de móviles y licencias</h2>
