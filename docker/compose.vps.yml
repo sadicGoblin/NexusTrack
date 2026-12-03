@@ -1,4 +1,4 @@
-# NexusTrack en un VPS que ya tiene un Caddy de otro proyecto en los puertos 80 y 443.
+# NexusTrakk en un VPS que ya tiene un Caddy de otro proyecto en los puertos 80 y 443.
 # Este stack no publica puertos: la API se une a la red Docker de ese Caddy, que la
 # expone con HTTPS en su dominio. La web se publica en Firebase Hosting.
 #

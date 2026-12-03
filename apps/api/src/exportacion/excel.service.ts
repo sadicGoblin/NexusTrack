@@ -50,7 +50,7 @@ function valorCelda(
 export class ExcelService {
   private libro(): ExcelJS.Workbook {
     const libro = new ExcelJS.Workbook();
-    libro.creator = 'NexusTrack';
+    libro.creator = 'NexusTrakk';
     libro.created = new Date();
     return libro;
   }

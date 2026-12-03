@@ -1,7 +1,7 @@
 {
   "name": "@nexustrack/api",
   "version": "1.0.0",
-  "description": "API REST de NexusTrack",
+  "description": "API REST de NexusTrakk",
   "private": true,
   "license": "UNLICENSED",
   "type": "module",

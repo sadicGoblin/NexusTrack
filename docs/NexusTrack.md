@@ -1,4 +1,4 @@
-# NexusTrack — Plataforma de Gestión de Transporte
+# NexusTrakk — Plataforma de Gestión de Transporte
 
 Documento de levantamiento de requerimientos. Transcribe el modelo de datos y los
 módulos definidos en la planilla de trabajo original (Excel), hoja por hoja.

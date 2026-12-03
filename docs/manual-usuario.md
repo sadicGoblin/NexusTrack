@@ -1,10 +1,10 @@
-# Manual de usuario de NexusTrack
+# Manual de usuario de NexusTrakk
 
 Guía breve para el equipo de operaciones y finanzas.
 
 ## Ingresar
 
-1. Abra la dirección de NexusTrack en el navegador e ingrese su correo y contraseña.
+1. Abra la dirección de NexusTrakk en el navegador e ingrese su correo y contraseña.
 2. La sesión se mantiene al recargar la página. Para salir, use el menú con su nombre, arriba a la derecha, y elija **Cerrar sesión**.
 3. Para cambiar su contraseña, use **Cambiar contraseña** en ese mismo menú. Debe tener al menos 8 caracteres, con letras y números. Al cambiarla se cierran sus sesiones abiertas en otros equipos.
 

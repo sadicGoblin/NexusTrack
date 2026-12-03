@@ -5,7 +5,7 @@ export const routes: Routes = [
   {
     path: 'login',
     canActivate: [soloInvitado],
-    title: 'Ingresar · NexusTrack',
+    title: 'Ingresar · NexusTrakk',
     loadComponent: () => import('./paginas/login/login').then((m) => m.Login),
   },
   {
@@ -16,7 +16,7 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'inicio' },
       {
         path: 'inicio',
-        title: 'Inicio · NexusTrack',
+        title: 'Inicio · NexusTrakk',
         loadComponent: () => import('./paginas/inicio/inicio').then((m) => m.Inicio),
       },
       {
@@ -26,7 +26,7 @@ export const routes: Routes = [
       },
       {
         path: 'trazabilidad',
-        title: 'Trazabilidad · NexusTrack',
+        title: 'Trazabilidad · NexusTrakk',
         loadComponent: () =>
           import('./paginas/trazabilidad/trazabilidad').then((m) => m.Trazabilidad),
       },

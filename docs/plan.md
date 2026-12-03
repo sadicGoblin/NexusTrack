@@ -1,4 +1,4 @@
-# NexusTrack — Plan de construcción
+# NexusTrakk — Plan de construcción
 
 Plan para construir la plataforma descrita en `NexusTrack.md`. Está pensado para
 un desarrollador con experiencia en Angular que quiere un resultado profesional

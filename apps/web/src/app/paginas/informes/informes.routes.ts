@@ -4,12 +4,12 @@ export const rutasInformes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'control-fletes' },
   {
     path: 'control-fletes',
-    title: 'Control de fletes · NexusTrack',
+    title: 'Control de fletes · NexusTrakk',
     loadComponent: () => import('./control-fletes').then((m) => m.ControlFletes),
   },
   {
     path: 'facturacion',
-    title: 'Órdenes por facturar · NexusTrack',
+    title: 'Órdenes por facturar · NexusTrakk',
     loadComponent: () => import('./facturacion').then((m) => m.Facturacion),
   },
 ];

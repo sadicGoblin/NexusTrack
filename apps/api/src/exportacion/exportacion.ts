@@ -117,7 +117,7 @@ export class ExportacionService {
       (await this.prisma.parametro.findMany()).map((x) => [x.clave, x.valor]),
     );
     return {
-      nombre: p['EMPRESA_NOMBRE'] || 'NexusTrack',
+      nombre: p['EMPRESA_NOMBRE'] || 'NexusTrakk',
       rut: p['EMPRESA_RUT'] ?? '',
       direccion: p['EMPRESA_DIRECCION'] ?? '',
       telefono: p['EMPRESA_TELEFONO'] ?? '',

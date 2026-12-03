@@ -9,7 +9,7 @@ async function bootstrap() {
   const produccion = process.env['NODE_ENV'] === 'production';
   const app = await NestFactory.create(AppModule, {
     logger: new ConsoleLogger({
-      prefix: 'NexusTrack',
+      prefix: 'NexusTrakk',
       json: produccion,
       colors: !produccion,
     }),
@@ -19,7 +19,7 @@ async function bootstrap() {
   const documento = SwaggerModule.createDocument(
     app,
     new DocumentBuilder()
-      .setTitle('NexusTrack API')
+      .setTitle('NexusTrakk API')
       .setDescription(
         'API de gestión de fletes: mantenedores, documentos operativos y exportación.',
       )
@@ -29,7 +29,7 @@ async function bootstrap() {
       .build(),
   );
   SwaggerModule.setup('api/docs', app, documento, {
-    customSiteTitle: 'NexusTrack API',
+    customSiteTitle: 'NexusTrakk API',
   });
 
   const puerto = Number(process.env['PORT'] ?? 3100);

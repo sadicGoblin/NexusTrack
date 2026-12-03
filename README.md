@@ -1,4 +1,4 @@
-# NexusTrack
+# NexusTrakk
 
 Plataforma web de gestión de fletes: mantenedores de empresas, clientes, packings, móviles,
 conductores, asignaciones y tarifas, y el flujo operativo completo de cada flete

@@ -12,7 +12,7 @@ import { ActualizacionService } from '../nucleo/actualizacion.service';
       <div class="franja" role="status">
         <i class="pi pi-refresh" aria-hidden="true"></i>
         <span
-          >Hay una versión nueva de NexusTrack. Guarde sus cambios y actualice
+          >Hay una versión nueva de NexusTrakk. Guarde sus cambios y actualice
           <strong>(quedan {{ restante() }})</strong>.</span
         >
         <p-button
@@ -36,12 +36,12 @@ import { ActualizacionService } from '../nucleo/actualizacion.service';
     >
       @if (!servicio.conCambios()) {
         <p>
-          Se publicó una actualización de NexusTrack. Para continuar, actualice la página; toma unos
+          Se publicó una actualización de NexusTrakk. Para continuar, actualice la página; toma unos
           segundos.
         </p>
       } @else if (servicio.puedePostergar()) {
         <p>
-          Se publicó una actualización de NexusTrack y tiene <strong>cambios sin guardar</strong>.
+          Se publicó una actualización de NexusTrakk y tiene <strong>cambios sin guardar</strong>.
           Guárdelos y luego actualice; tiene {{ servicio.minutosDePlazo }} minutos.
         </p>
       } @else {

@@ -8,10 +8,10 @@ import { Message } from 'primeng/message';
 import { SesionService } from '../../nucleo/sesion.service';
 
 /**
- * Imagen de fondo, en la carpeta public. Hoy es una ilustración provisoria; para usar una
- * fotografía basta dejar el archivo ahí y poner aquí su nombre (por ejemplo login-fondo.webp).
+ * Imagen de fondo, en la carpeta public: 16:9, con el motivo principal en la mitad izquierda
+ * (el formulario tapa el tercio derecho). Para cambiarla basta reemplazar ese archivo.
  */
-const IMAGEN_FONDO = 'login-fondo.svg';
+const IMAGEN_FONDO = 'login-fondo.webp';
 
 @Component({
   selector: 'nt-login',

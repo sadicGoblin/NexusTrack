@@ -14,7 +14,7 @@ Arquitectura en producción:
 | API                      | https://nexustrack-api.2-25-132-42.sslip.io (documentación en `/api/docs`)  |
 | VPS                      | `root@2.25.132.42` (srv1704264.hstgr.cloud), carpeta `/opt/nexustrack`      |
 | Caddy                    | `track-caddy` del proyecto track-gps, red `track-gps_default`               |
-| Caddyfile                | `/opt/track-gps/Caddyfile`, con el bloque de NexusTrack al final            |
+| Caddyfile                | `/opt/track-gps/Caddyfile`, con el bloque de NexusTrakk al final            |
 | Caddyfile antes del alta | `/opt/track-gps/Caddyfile.antes-de-nexustrack-20261027-1816`                |
 | Administrador inicial    | `admin@nexustrack.cl`, clave en `SEED_ADMIN_PASSWORD` de `.env.vps` del VPS |
 

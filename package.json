@@ -2,7 +2,7 @@
   "name": "nexustrack",
   "version": "1.0.0",
   "private": true,
-  "description": "NexusTrack: plataforma de gestión de fletes",
+  "description": "NexusTrakk: plataforma de gestión de fletes",
   "license": "UNLICENSED",
   "type": "module",
   "workspaces": [

@@ -1,6 +1,6 @@
 # Decisiones técnicas
 
-Registro de las decisiones tomadas al construir NexusTrack que se apartan del plan o que no
+Registro de las decisiones tomadas al construir NexusTrakk que se apartan del plan o que no
 son evidentes leyendo el código. Fecha de referencia: 27-10-2026.
 
 ## 1. Web en Angular 21 + PrimeNG 21 (y no 22)
@@ -375,17 +375,22 @@ el documento): lo que sigue sale de la descripción de sus columnas y hay que co
 - El menú contraído ya no muestra barra de desplazamiento (ocupaba un cuarto de su ancho); el
   expandido usa una fina que aparece al pasar el mouse.
 
-## 24. Pantalla de ingreso y logotipo NexusTrakk
+## 24. Pantalla de ingreso, logotipo y nombre NexusTrakk
 
 - Diseño pedido el 03-12-2026 con una maqueta: imagen de un puerto de noche a pantalla completa,
   la marca a la izquierda sobre un velo oscuro y el formulario en un panel claro a la derecha.
+- **Nombre**: el producto pasa a llamarse **NexusTrakk** (con dos k) en todo lo que ve el
+  usuario: ingreso, menú, títulos de pestaña, avisos, documentación y autor de los Excel. No
+  cambian los nombres técnicos (repositorio, paquetes `@nexustrack/*`, base de datos,
+  contenedores, dominios, correos de usuario) ni los archivos `docs/NexusTrack.md` y
+  `NexusTrack.xlsx`. El encabezado de los PDF sale del parámetro `EMPRESA_NOMBRE`.
 - **Logotipo**: `public/logo-nexustrakk.svg` (azul, para fondos claros) y
   `logo-nexustrakk-blanco.svg`. El símbolo son cuatro nodos enlazados en zigzag; el nombre usa la
   tipografía Zen Dots (licencia SIL OFL) convertida a trazos, así el SVG no depende de ninguna
-  fuente instalada. El nombre va como en la maqueta, **NexusTrakk**; el resto de la aplicación
-  (menú, títulos, PDF) sigue diciendo NexusTrack hasta que se confirme el nombre definitivo.
-- **Fondo**: `public/login-fondo.svg` es una ilustración provisoria. Para usar una fotografía
-  se deja el archivo en `public` y se cambia `IMAGEN_FONDO` en `login.ts`; el velo oscuro del
-  CSS mantiene legible el texto con cualquier imagen.
+  fuente instalada.
+- **Fondo**: `public/login-fondo.webp`, una imagen generada con IA que entregó el cliente
+  (camión blanco con franjas verdes en un puerto), recortada a 2202 × 1228 para dejar el camión
+  en la mitad izquierda. Para cambiarla se reemplaza ese archivo; el velo oscuro del CSS
+  mantiene legible el texto con cualquier imagen.
 - «¿Olvidó su contraseña?» solo informa que la restablece un administrador: no hay recuperación
   por correo (la API no envía correos). No hay registro de cuentas: las crea el administrador.

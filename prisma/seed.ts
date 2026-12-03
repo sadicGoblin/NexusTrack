@@ -46,7 +46,7 @@ const CODIGOS: Partial<Record<TipoCatalogo, Record<string, string>>> = {
 const PARAMETROS: { clave: string; valor: string; descripcion: string }[] = [
   {
     clave: 'EMPRESA_NOMBRE',
-    valor: 'NexusTrack',
+    valor: 'NexusTrakk',
     descripcion: 'Razón social de la empresa emisora (encabezado de documentos PDF).',
   },
   { clave: 'EMPRESA_RUT', valor: '', descripcion: 'RUT de la empresa emisora.' },

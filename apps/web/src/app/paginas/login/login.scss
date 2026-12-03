@@ -7,7 +7,8 @@
   justify-content: space-between;
   background-color: #07142b;
   background-size: cover;
-  background-position: center;
+  /* En pantallas más angostas que 16:9 se recorta sobre todo el lado derecho. */
+  background-position: 30% center;
   position: relative;
   isolation: isolate;
 
@@ -20,9 +21,9 @@
     background: linear-gradient(
       90deg,
       rgba(5, 12, 30, 0.9) 0%,
-      rgba(5, 12, 30, 0.62) 38%,
-      rgba(5, 12, 30, 0.18) 68%,
-      rgba(5, 12, 30, 0.3) 100%
+      rgba(5, 12, 30, 0.6) 26%,
+      rgba(5, 12, 30, 0.2) 52%,
+      rgba(5, 12, 30, 0.25) 100%
     );
   }
 }
@@ -35,6 +36,8 @@
   gap: clamp(3rem, 12vh, 7rem);
   padding: clamp(2.5rem, 13vh, 6.5rem) clamp(1.5rem, 4vw, 3.5rem);
   color: #e6edf7;
+  /* El texto pasa por encima del camión blanco: una sombra lo mantiene legible. */
+  text-shadow: 0 1px 4px rgba(2, 8, 23, 0.85);
 }
 
 .marca {
